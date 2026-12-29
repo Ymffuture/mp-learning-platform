@@ -37,28 +37,88 @@ type EmailInput = {
   userId?: string | null
 }
 
+const EMAILJS_ENDPOINT = 'https://api.emailjs.com/api/v1.0/email/send'
+const EMAILJS_SERVICE_ID = process.env.EMAILJS_SERVICE_ID?.trim() || 'service_kw38oux'
+const EMAILJS_TEMPLATE_ID = process.env.EMAILJS_TEMPLATE_ID?.trim() || 'template_71x89oo'
+// EmailJS rate-limits the REST API to one request per second, so sends are serialized with a gap between them.
+const EMAILJS_MIN_INTERVAL_MS = 1100
+
+function emailJsKeys(): { publicKey?: string; privateKey?: string } {
+  return {
+    publicKey: process.env.key_2?.trim() || undefined,
+    privateKey: process.env.key?.trim() || undefined,
+  }
+}
+
+export function isEmailConfigured(): boolean {
+  const { publicKey, privateKey } = emailJsKeys()
+  return Boolean(publicKey && privateKey)
+}
+
+function recipientName(email: string): string {
+  const local = email.split('@')[0] ?? email
+  const words = local
+    .split(/[._+-]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+  return words.join(' ') || email
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+let emailJsQueue: Promise<unknown> = Promise.resolve()
+let emailJsLastSendAt = 0
+
+function postToEmailJs(payload: string): Promise<Response> {
+  const run = emailJsQueue.then(async () => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const wait = EMAILJS_MIN_INTERVAL_MS - (Date.now() - emailJsLastSendAt)
+      if (wait > 0) await sleep(wait)
+      emailJsLastSendAt = Date.now()
+      const response = await fetch(EMAILJS_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+      })
+      if (response.status !== 429) return response
+    }
+    return new Response('Rate limited', { status: 429 })
+  })
+  emailJsQueue = run.catch(() => undefined)
+  return run
+}
+
 export async function sendEmail(input: EmailInput): Promise<'sent' | 'not_configured' | 'failed'> {
-  const apiKey = process.env.RESEND_API_KEY
-  const from = process.env.EMAIL_FROM || 'MP Academy <onboarding@resend.dev>'
+  const { publicKey, privateKey } = emailJsKeys()
   let status: 'sent' | 'not_configured' | 'failed' = 'not_configured'
 
-  if (apiKey) {
+  if (publicKey) {
     try {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
+      const payload = JSON.stringify({
+        service_id: EMAILJS_SERVICE_ID,
+        template_id: EMAILJS_TEMPLATE_ID,
+        user_id: publicKey,
+        ...(privateKey ? { accessToken: privateKey } : {}),
+        template_params: {
+          to_email: input.to,
+          to_name: recipientName(input.to),
+          from_name: 'MP Academy',
+          subject: input.subject,
+          message: input.text,
+          html: input.html,
         },
-        body: JSON.stringify({ from, to: [input.to], subject: input.subject, text: input.text, html: input.html }),
       })
+      const response = await postToEmailJs(payload)
       status = response.ok ? 'sent' : 'failed'
       if (!response.ok) {
-        console.error('[email] Resend delivery failed with status', response.status)
+        const detail = await response.text().catch(() => '')
+        console.error('[email] EmailJS delivery failed with status', response.status, detail)
       }
     } catch (error) {
       status = 'failed'
-      console.error('[email] Resend request failed:', error)
+      console.error('[email] EmailJS request failed:', error)
     }
   }
 

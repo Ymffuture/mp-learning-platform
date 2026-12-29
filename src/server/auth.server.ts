@@ -16,6 +16,7 @@ import {
   consumeRateLimit,
   getBaseUrl,
   getClientKey,
+  isEmailConfigured,
   isProduction,
   sendEmail,
 } from './email.server'
@@ -165,7 +166,7 @@ export async function signUp(input: SignUpInput): Promise<{ devVerifyUrl?: strin
   const db = await getDb()
   await assertNotLimited(db, getClientKey('signup'), 5, 60 * 60 * 1000, 'Too many sign-up attempts.')
 
-  if (isProduction() && !process.env.RESEND_API_KEY) {
+  if (isProduction() && !isEmailConfigured()) {
     throw new AppError(
       'EMAIL_NOT_CONFIGURED',
       'Email delivery is not configured, so we cannot verify new accounts yet. Please contact admissions.',
@@ -212,7 +213,7 @@ export async function resendVerification(input: ResendInput): Promise<{ devVerif
   const user = await db.one<UserRow>('SELECT * FROM users WHERE email = $1', [email])
   if (!user || user.email_verified_at) return {}
 
-  if (isProduction() && !process.env.RESEND_API_KEY) {
+  if (isProduction() && !isEmailConfigured()) {
     throw new AppError('EMAIL_NOT_CONFIGURED', 'Email delivery is not configured yet. Please contact admissions.')
   }
 
