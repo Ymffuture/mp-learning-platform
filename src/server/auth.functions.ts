@@ -18,10 +18,15 @@ import {
   signUp,
   verifyEmail,
 } from './auth.server'
+import { isLocalDatabase } from './db.server'
 
 export const getSessionFn = createServerFn({ method: 'GET' }).handler(async () => {
   return getCurrentUser()
 })
+
+export const demoAccessFn = createServerFn({ method: 'GET' }).handler(async () => ({
+  enabled: isLocalDatabase(),
+}))
 
 export const signUpFn = createServerFn({ method: 'POST' })
   .validator(signUpSchema)

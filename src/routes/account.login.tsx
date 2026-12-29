@@ -11,7 +11,7 @@ import { Notice } from '@/components/ui/PageHeader'
 import { fieldError, zodFieldError } from '@/lib/form'
 import { safeRedirectTarget } from '@/lib/guards'
 import { emailSchema, signInSchema } from '@/lib/schemas'
-import { getSessionFn, resendVerificationFn, signInFn } from '@/server/auth.functions'
+import { demoAccessFn, getSessionFn, resendVerificationFn, signInFn } from '@/server/auth.functions'
 
 export const Route = createFileRoute('/account/login')({
   head: () => ({
@@ -33,10 +33,12 @@ function LoginPage() {
   const queryClient = useQueryClient()
   const search = Route.useSearch()
   const fetchSession = useServerFn(getSessionFn)
+  const fetchDemoAccess = useServerFn(demoAccessFn)
   const signIn = useServerFn(signInFn)
   const resend = useServerFn(resendVerificationFn)
 
   const { data: currentUser } = useQuery({ queryKey: ['session'], queryFn: () => fetchSession(), staleTime: 0 })
+  const { data: demoAccess } = useQuery({ queryKey: ['demo-access'], queryFn: () => fetchDemoAccess(), staleTime: Infinity })
   const [serverError, setServerError] = useState<AuthError>(null)
   const [pending, setPending] = useState(false)
   const [resendPending, setResendPending] = useState(false)
@@ -184,6 +186,7 @@ function LoginPage() {
       )}
 
       <form
+        method="post"
         className="flex flex-col gap-5"
         noValidate
         onSubmit={(event) => {
@@ -266,11 +269,11 @@ function LoginPage() {
         <span className="font-medium text-navy">Resend verification link</span>.
       </p>
 
-      {import.meta.env.DEV && (
+      {demoAccess?.enabled && (
         <div className="mt-7 border border-dashed border-line bg-paper p-4">
           <p className="eyebrow">Local preview accounts</p>
           <p className="mt-1.5 text-xs leading-relaxed text-[#5b7183]">
-            Seeded only for development. No demo accounts are created in production.
+            Seeded only for the embedded local database. No demo accounts are created when Supabase is connected.
           </p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <button type="button" className="btn btn-secondary btn-sm flex-1" disabled={demoPending !== null || pending} onClick={() => runDemo('student')}>

@@ -95,8 +95,7 @@ function makeSeededQuiz(
   return { ids: chosen.map((q) => q.id), answers, feedback: { perQuestion, correctAnswers } }
 }
 
-async function seedDemoAccounts(db: Db, lessonIds: Map<string, string>): Promise<void> {
-  const isLocal = process.env.NODE_ENV !== 'production' && !process.env.VERCEL
+async function seedDemoAccounts(db: Db, lessonIds: Map<string, string>, seedDemo: boolean): Promise<void> {
   const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase()
   const adminPassword = process.env.ADMIN_PASSWORD
 
@@ -114,7 +113,7 @@ async function seedDemoAccounts(db: Db, lessonIds: Map<string, string>): Promise
     }
   }
 
-  if (!isLocal) return
+  if (!seedDemo) return
 
   const demoEmail = 'student@mpacademy.co.za'
   const existingDemo = await db.one<{ id: string }>('SELECT id FROM users WHERE email = $1', [demoEmail])
@@ -214,8 +213,8 @@ async function seedDemoAccounts(db: Db, lessonIds: Map<string, string>): Promise
   }
 }
 
-export async function seedDatabase(db: Db): Promise<void> {
+export async function seedDatabase(db: Db, options: { demoAccounts?: boolean } = {}): Promise<void> {
   await seedQuestions(db)
   const lessonIds = await seedLessons(db)
-  await seedDemoAccounts(db, lessonIds)
+  await seedDemoAccounts(db, lessonIds, options.demoAccounts ?? false)
 }

@@ -170,7 +170,7 @@ function Sona() {
 
             {mode === 'coach' && (
               <p className="border-b border-gold/40 bg-[#fdf5e4] px-4 py-2 text-[0.7rem] leading-relaxed text-[#624913]" role="status">
-                Study-coach mode: the AI Gateway is not connected in this workspace, so Sona is using its built-in coaching routines.
+                Study-coach mode: the AI Gateway is unavailable right now, so Sona is using her built-in coaching routines.
               </p>
             )}
 

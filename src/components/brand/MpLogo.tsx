@@ -1,19 +1,28 @@
 import { cn } from '@/lib/utils'
 
-export function MpMark({ size = 44, className }: { size?: number; className?: string }) {
+const COLOR_MARK = '/brand/meritpath-mark.png'
+const MONO_MARK = '/brand/meritpath-mono.png'
+const MARK_RATIO = 568 / 376
+
+export function MpMark({
+  height = 44,
+  onDark = false,
+  className,
+}: {
+  height?: number
+  onDark?: boolean
+  className?: string
+}) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 56 56"
-      role="img"
-      aria-label="MP Academy monogram"
-      className={cn('flex-none', className)}
-    >
-      <rect x="1" y="1" width="54" height="54" fill="#132c4d" stroke="#e0b04f" strokeWidth="1.5" />
-      <path d="M8 42V17l8.5 12L25 17v25" fill="none" stroke="#f3f6f8" strokeWidth="4.6" strokeLinejoin="miter" />
-      <path d="M31.5 42V16.5h6.8c6.9 0 9.8 4.6 9.8 9.5 0 5.7-3.6 9.6-10.1 9.6h-6.5" fill="none" stroke="#e0b04f" strokeWidth="4.6" strokeLinejoin="miter" />
-    </svg>
+    <img
+      src={onDark ? MONO_MARK : COLOR_MARK}
+      alt=""
+      aria-hidden="true"
+      width={Math.round(height * MARK_RATIO)}
+      height={height}
+      draggable={false}
+      className={cn('flex-none select-none object-contain', onDark && 'brightness-0 invert', className)}
+    />
   )
 }
 
@@ -28,7 +37,7 @@ export function Wordmark({
 }) {
   return (
     <div className={cn('flex items-center gap-3', className)}>
-      <MpMark size={compact ? 38 : 46} />
+      <MpMark height={compact ? 32 : 40} onDark={dark} />
       <div className="min-w-0">
         <p
           className={cn(

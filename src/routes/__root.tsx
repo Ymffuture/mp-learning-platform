@@ -34,7 +34,8 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { property: 'og:locale', content: 'en_ZA' },
     ],
     links: [
-      { rel: 'icon', href: '/brand/mp-mark.svg', type: 'image/svg+xml' },
+      { rel: 'icon', href: '/brand/meritpath-mark.png', type: 'image/png' },
+      { rel: 'apple-touch-icon', href: '/brand/meritpath-mark.png' },
       { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
       { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
       {
@@ -95,7 +96,7 @@ function RootErrorPage() {
   const router = useRouter()
   return (
     <section className="mx-auto flex max-w-3xl flex-col items-start px-5 py-20 sm:px-8 lg:px-10 lg:py-28">
-      <MpMark size={52} />
+      <MpMark height={52} />
       <p className="eyebrow mt-6">Route interrupted</p>
       <h1 className="mt-3 text-balance text-4xl font-semibold sm:text-5xl">We lost the trail for a moment.</h1>
       <p className="mt-5 max-w-xl text-lg leading-relaxed text-[#4d6477]">

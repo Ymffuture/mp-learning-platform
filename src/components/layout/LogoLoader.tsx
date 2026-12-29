@@ -37,7 +37,7 @@ export function LogoLoader() {
   return (
     <div className={cn('logo-loader', leaving && 'logo-loader--leaving')} role="status" aria-live="polite" aria-label="Loading MP Academy">
       <div className="flex items-center gap-4">
-        <MpMark size={58} />
+        <MpMark height={58} onDark />
         <div>
           <p className="font-display text-xl font-semibold uppercase tracking-[0.14em] text-white">MP Academy</p>
           <p className="mt-1 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-white/50">Find your route</p>

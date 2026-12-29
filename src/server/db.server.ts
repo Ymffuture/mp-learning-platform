@@ -191,14 +191,36 @@ CREATE TABLE IF NOT EXISTS email_log (
 );
 `
 
+function remoteDatabaseUrl(): string | null {
+  const raw = process.env.POSTGRES_URL?.trim() || process.env.DATABASE_URL?.trim()
+  return raw || null
+}
+
+function createPostgresPool(raw: string): Pool {
+  let connectionString = raw
+  let isLocal = /localhost|127\.0\.0\.1/.test(raw)
+  try {
+    const url = new URL(raw)
+    // pg treats sslmode=require as verify-full, which rejects the Supabase pooler certificate chain.
+    url.searchParams.delete('sslmode')
+    connectionString = url.toString()
+    isLocal = /^(localhost|127\.0\.0\.1)$/.test(url.hostname)
+  } catch {
+    isLocal = /localhost|127\.0\.0\.1/.test(raw)
+  }
+  return new Pool({
+    connectionString,
+    max: 3,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
+    ssl: isLocal ? undefined : { rejectUnauthorized: false },
+  })
+}
+
 async function createDriver(): Promise<Driver> {
-  const databaseUrl = process.env.DATABASE_URL
+  const databaseUrl = remoteDatabaseUrl()
   if (databaseUrl) {
-    const pool = new Pool({
-      connectionString: databaseUrl,
-      max: 5,
-      ssl: /localhost|127\.0\.0\.1/.test(databaseUrl) ? undefined : { rejectUnauthorized: false },
-    })
+    const pool = createPostgresPool(databaseUrl)
     return {
       kind: 'remote-postgres',
       query: (sql, params) => pool.query(sql, params),
@@ -208,7 +230,7 @@ async function createDriver(): Promise<Driver> {
   }
 
   if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
-    throw new Error('DATABASE_URL is required in production. Connect a PostgreSQL database before deploying.')
+    throw new Error('POSTGRES_URL is required in production. Connect a Supabase database before deploying.')
   }
 
   const dataDir = process.env.PGLITE_DATA_DIR || path.join(process.cwd(), '.data', 'pg')
@@ -240,7 +262,7 @@ function wrapDriver(driver: Driver): Db {
 }
 
 export function getDatabaseKind(): Driver['kind'] {
-  return globalStore.__mpDbKind ?? (process.env.DATABASE_URL ? 'remote-postgres' : 'local-postgres')
+  return globalStore.__mpDbKind ?? (remoteDatabaseUrl() ? 'remote-postgres' : 'local-postgres')
 }
 
 export async function getDb(): Promise<Db> {
@@ -250,8 +272,10 @@ export async function getDb(): Promise<Db> {
       globalStore.__mpDbDriver = driver
       globalStore.__mpDbKind = driver.kind
       const db = wrapDriver(driver)
-      await db.exec(SCHEMA)
-      await seedDatabase(db)
+      const isLocal = driver.kind === 'local-postgres'
+      // The hosted database schema is applied through Supabase, so only the embedded local engine bootstraps itself.
+      if (isLocal) await db.exec(SCHEMA)
+      await seedDatabase(db, { demoAccounts: isLocal && !process.env.VERCEL })
       return db
     })().catch((error) => {
       globalStore.__mpDbPromise = undefined

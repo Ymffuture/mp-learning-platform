@@ -139,6 +139,7 @@ function RegisterPage() {
       )}
 
       <form
+        method="post"
         className="flex flex-col gap-5"
         noValidate
         onSubmit={(event) => {
