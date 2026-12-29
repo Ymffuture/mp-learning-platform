@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext, useRouter } from '@tanstack/react-router'
 import { HeadContent, Scripts } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import { AppShell } from '@/components/layout/AppShell'
 import { MpMark } from '@/components/brand/MpLogo'
 import { Button } from '@/components/ui/Button'
@@ -59,6 +60,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-screen bg-paper text-ink">
         {children}
+        <Analytics />
         <Scripts />
       </body>
     </html>
