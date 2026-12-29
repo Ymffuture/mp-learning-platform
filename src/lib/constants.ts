@@ -1,0 +1,138 @@
+export const BRAND = {
+  name: 'MP Academy',
+  tagline: 'Mathematics · Physics · Life Sciences',
+  phone: '+27 (0)21 000 0000',
+  email: 'admissions@mpacademy.co.za',
+  address: 'Cape Town, South Africa',
+} as const
+
+export const GRADES = [10, 11, 12] as const
+export type Grade = (typeof GRADES)[number]
+
+export const SUBJECT_SLUGS = ['mathematics', 'physics', 'life-sciences'] as const
+export type SubjectSlug = (typeof SUBJECT_SLUGS)[number]
+
+export type Subject = {
+  slug: SubjectSlug
+  name: string
+  shortName: string
+  code: string
+  priceZar: number
+  blurb: string
+  description: string
+  topics: readonly string[]
+  focus: readonly string[]
+}
+
+export const SUBJECTS: readonly Subject[] = [
+  {
+    slug: 'mathematics',
+    name: 'Mathematics',
+    shortName: 'Maths',
+    code: 'MAT',
+    priceZar: 370,
+    blurb: 'Algebra, functions, trigonometry, finance and data — built for Paper 1 and Paper 2 confidence.',
+    description:
+      'A grade-specific CAPS pathway that turns procedures into understanding. Every quiz gives worked feedback, and every lesson ends with a downloadable summary you can use offline.',
+    topics: ['Algebra & Number', 'Functions & Graphs', 'Trigonometry & Geometry', 'Finance, Data & Probability'],
+    focus: ['Paper 1 & Paper 2 foundations', 'Worked examples with exam language', 'Error spotting and method marks'],
+  },
+  {
+    slug: 'physics',
+    name: 'Physics',
+    shortName: 'Physics',
+    code: 'PHY',
+    priceZar: 360,
+    blurb: 'Mechanics, waves, electricity and energy — learn to read the physical world before you calculate.',
+    description:
+      'Physics at MP Academy starts with the mental model, then the formula, then the calculation. Grade-banded questions help you practise the exact skills your CAPS year demands.',
+    topics: ['Mechanics', 'Waves & Light', 'Electricity & Magnetism', 'Energy & Change'],
+    focus: ['Free-body thinking and units', 'Multi-step CAPS calculations', 'Graph interpretation and definitions'],
+  },
+  {
+    slug: 'life-sciences',
+    name: 'Life Sciences',
+    shortName: 'Life Sciences',
+    code: 'LFS',
+    priceZar: 340,
+    blurb: 'Cells, systems, genetics and ecology — connect the concepts and speak the language of marks.',
+    description:
+      'Life Sciences rewards precise terminology and linked ideas. Our pathway drills definitions, processes and application so you can move from “I know it” to “I can show it”.',
+    topics: ['Cells & Molecular Life', 'Human Systems & Homeostasis', 'Genetics & Reproduction', 'Ecology & Evolution'],
+    focus: ['Terminology with meaning', 'Diagram and process questions', 'Genetics problem-solving'],
+  },
+]
+
+export const SUBJECT_BY_SLUG = Object.fromEntries(SUBJECTS.map((s) => [s.slug, s])) as Record<
+  SubjectSlug,
+  Subject
+>
+
+export const PAIR_PRICES: Record<string, number> = {
+  'mathematics+physics': 680,
+  'mathematics+life-sciences': 680,
+  'physics+life-sciences': 640,
+}
+
+export const GRADE_LABEL = (grade: number) => `Grade ${grade}`
+
+export const APP_NAME = 'MP Academy'
+
+export const ADMIN_NAV = [
+  { to: '/admin/lessons', label: 'Lessons', icon: 'BookOpen' },
+  { to: '/admin/questions', label: 'Questions', icon: 'ListChecks' },
+  { to: '/admin/applications', label: 'Applications', icon: 'ClipboardCheck' },
+  { to: '/admin/payments', label: 'Payments', icon: 'CreditCard' },
+] as const
+
+export const PROVINCES = [
+  'Eastern Cape',
+  'Free State',
+  'Gauteng',
+  'KwaZulu-Natal',
+  'Limpopo',
+  'Mpumalanga',
+  'Northern Cape',
+  'North West',
+  'Western Cape',
+] as const
+
+export const APPLICATION_STATUSES = ['submitted', 'under_review', 'accepted', 'declined'] as const
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number]
+
+export const STATUS_LABELS: Record<ApplicationStatus, string> = {
+  submitted: 'Submitted',
+  under_review: 'Under review',
+  accepted: 'Accepted',
+  declined: 'Declined',
+}
+
+export const ASSESSMENT_RULES = {
+  questionsPerPaper: 10,
+  pointsPerQuestion: 2,
+  maxScore: 20,
+  durationMinutes: 20,
+  passScore: 13,
+  rewrite24hMinScore: 10,
+  rewrite24hDelayMs: 24 * 60 * 60 * 1000,
+  rewrite31dDelayMs: 31 * 24 * 60 * 60 * 1000,
+  maxAttempts: 3,
+} as const
+
+export const SUBJECT_COMBINATIONS = [
+  ['mathematics', 'physics'],
+  ['mathematics', 'life-sciences'],
+  ['physics', 'life-sciences'],
+] as const
+
+export function pairKey(a: SubjectSlug, b: SubjectSlug): string {
+  return SUBJECT_SLUGS.filter((slug) => slug === a || slug === b).join('+')
+}
+
+export function formatZar(amount: number): string {
+  return new Intl.NumberFormat('en-ZA', {
+    style: 'currency',
+    currency: 'ZAR',
+    maximumFractionDigits: 0,
+  }).format(amount)
+}

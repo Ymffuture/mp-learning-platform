@@ -1,0 +1,276 @@
+import { mkdirSync } from 'node:fs'
+import path from 'node:path'
+import { PGlite } from '@electric-sql/pglite'
+import { Pool } from 'pg'
+import { seedDatabase } from './seed.server'
+
+export type Row = Record<string, unknown>
+
+export type Db = {
+  query<T extends Row = Row>(sql: string, params?: unknown[]): Promise<T[]>
+  one<T extends Row = Row>(sql: string, params?: unknown[]): Promise<T | null>
+  exec(sql: string): Promise<void>
+}
+
+type Driver = {
+  query(sql: string, params?: unknown[]): Promise<{ rows: unknown[] }>
+  exec(sql: string): Promise<unknown>
+  close?: () => Promise<void>
+  kind: 'local-postgres' | 'remote-postgres'
+}
+
+const globalStore = globalThis as unknown as {
+  __mpDbPromise?: Promise<Db>
+  __mpDbDriver?: Driver
+  __mpDbKind?: Driver['kind']
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS users (
+  id text PRIMARY KEY,
+  email text NOT NULL UNIQUE,
+  password_hash text NOT NULL,
+  role text NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'admin')),
+  grade integer NOT NULL CHECK (grade IN (10, 11, 12)),
+  date_of_birth date NOT NULL,
+  email_verified_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id);
+
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('verify_email', 'reset_password')),
+  token_hash text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS questions (
+  id text PRIMARY KEY,
+  subject text NOT NULL,
+  grade integer NOT NULL,
+  topic text NOT NULL,
+  prompt text NOT NULL,
+  options jsonb NOT NULL,
+  correct_index integer NOT NULL,
+  explanation text NOT NULL,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS questions_pool_idx ON questions(subject, grade, topic) WHERE active;
+
+CREATE TABLE IF NOT EXISTS entrance_choices (
+  user_id text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  subjects jsonb NOT NULL,
+  chosen_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS attempts (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  subject text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('entrance', 'quiz')),
+  topic text,
+  grade integer NOT NULL,
+  question_ids jsonb NOT NULL,
+  option_orders jsonb NOT NULL DEFAULT '[]'::jsonb,
+  answers jsonb NOT NULL DEFAULT '{}'::jsonb,
+  started_at timestamptz NOT NULL,
+  expires_at timestamptz NOT NULL,
+  submitted_at timestamptz,
+  status text NOT NULL DEFAULT 'in_progress' CHECK (status IN ('in_progress', 'submitted', 'expired')),
+  score integer,
+  max_score integer NOT NULL DEFAULT 20,
+  attempt_number integer NOT NULL,
+  feedback jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS attempts_user_idx ON attempts(user_id, subject, kind);
+ALTER TABLE attempts ADD COLUMN IF NOT EXISTS option_orders jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+CREATE TABLE IF NOT EXISTS lessons (
+  id text PRIMARY KEY,
+  subject text NOT NULL,
+  grade integer NOT NULL,
+  topic text NOT NULL,
+  slug text NOT NULL UNIQUE,
+  title text NOT NULL,
+  summary text NOT NULL,
+  content text NOT NULL,
+  estimated_minutes integer NOT NULL DEFAULT 12,
+  order_index integer NOT NULL DEFAULT 0,
+  published boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS lesson_progress (
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lesson_id text NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  completed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, lesson_id)
+);
+
+CREATE TABLE IF NOT EXISTS applications (
+  id text PRIMARY KEY,
+  user_id text NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'submitted', 'under_review', 'accepted', 'declined')),
+  encrypted_data text,
+  documents jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status_history jsonb NOT NULL DEFAULT '[]'::jsonb,
+  submitted_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS uploads (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  application_id text REFERENCES applications(id) ON DELETE CASCADE,
+  kind text NOT NULL CHECK (kind IN ('id', 'results', 'consent')),
+  original_name text NOT NULL,
+  mime text NOT NULL,
+  size_bytes integer NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 5242880),
+  content_encrypted text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS uploads_user_idx ON uploads(user_id);
+CREATE INDEX IF NOT EXISTS uploads_application_idx ON uploads(application_id);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  application_id text NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+  subjects jsonb NOT NULL,
+  amount_cents integer NOT NULL CHECK (amount_cents > 0),
+  currency text NOT NULL DEFAULT 'ZAR',
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed', 'cancelled')),
+  provider text,
+  provider_ref text,
+  checkout_url text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  paid_at timestamptz,
+  webhook_events jsonb NOT NULL DEFAULT '[]'::jsonb
+);
+CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id);
+CREATE INDEX IF NOT EXISTS payments_app_idx ON payments(application_id);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key text NOT NULL,
+  window_start timestamptz NOT NULL,
+  count integer NOT NULL DEFAULT 1,
+  PRIMARY KEY (key, window_start)
+);
+
+CREATE TABLE IF NOT EXISTS ai_usage (
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  window_start timestamptz NOT NULL,
+  count integer NOT NULL DEFAULT 1,
+  PRIMARY KEY (user_id, window_start)
+);
+
+CREATE TABLE IF NOT EXISTS email_log (
+  id text PRIMARY KEY,
+  user_id text REFERENCES users(id) ON DELETE SET NULL,
+  kind text NOT NULL,
+  recipient text NOT NULL,
+  subject text NOT NULL,
+  status text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+`
+
+async function createDriver(): Promise<Driver> {
+  const databaseUrl = process.env.DATABASE_URL
+  if (databaseUrl) {
+    const pool = new Pool({
+      connectionString: databaseUrl,
+      max: 5,
+      ssl: /localhost|127\.0\.0\.1/.test(databaseUrl) ? undefined : { rejectUnauthorized: false },
+    })
+    return {
+      kind: 'remote-postgres',
+      query: (sql, params) => pool.query(sql, params),
+      exec: (sql) => pool.query(sql),
+      close: () => pool.end(),
+    }
+  }
+
+  if (process.env.NODE_ENV === 'production' || process.env.VERCEL) {
+    throw new Error('DATABASE_URL is required in production. Connect a PostgreSQL database before deploying.')
+  }
+
+  const dataDir = process.env.PGLITE_DATA_DIR || path.join(process.cwd(), '.data', 'pg')
+  mkdirSync(path.dirname(dataDir), { recursive: true })
+  const pglite = new PGlite(dataDir)
+  await pglite.waitReady
+  return {
+    kind: 'local-postgres',
+    query: (sql, params) => pglite.query(sql, params),
+    exec: (sql) => pglite.exec(sql),
+    close: () => pglite.close(),
+  }
+}
+
+function wrapDriver(driver: Driver): Db {
+  return {
+    async query<T extends Row = Row>(sql: string, params: unknown[] = []): Promise<T[]> {
+      const result = await driver.query(sql, params)
+      return result.rows as T[]
+    },
+    async one<T extends Row = Row>(sql: string, params: unknown[] = []): Promise<T | null> {
+      const result = await driver.query(sql, params)
+      return (result.rows[0] as T | undefined) ?? null
+    },
+    async exec(sql: string): Promise<void> {
+      await driver.exec(sql)
+    },
+  }
+}
+
+export function getDatabaseKind(): Driver['kind'] {
+  return globalStore.__mpDbKind ?? (process.env.DATABASE_URL ? 'remote-postgres' : 'local-postgres')
+}
+
+export async function getDb(): Promise<Db> {
+  if (!globalStore.__mpDbPromise) {
+    globalStore.__mpDbPromise = (async () => {
+      const driver = await createDriver()
+      globalStore.__mpDbDriver = driver
+      globalStore.__mpDbKind = driver.kind
+      const db = wrapDriver(driver)
+      await db.exec(SCHEMA)
+      await seedDatabase(db)
+      return db
+    })().catch((error) => {
+      globalStore.__mpDbPromise = undefined
+      throw error
+    })
+  }
+  return globalStore.__mpDbPromise
+}
+
+export function isLocalDatabase(): boolean {
+  return getDatabaseKind() === 'local-postgres'
+}
+
+export async function query<T extends Row = Row>(sql: string, params: unknown[] = []): Promise<T[]> {
+  const db = await getDb()
+  return db.query<T>(sql, params)
+}
+
+export async function queryOne<T extends Row = Row>(sql: string, params: unknown[] = []): Promise<T | null> {
+  const db = await getDb()
+  return db.one<T>(sql, params)
+}

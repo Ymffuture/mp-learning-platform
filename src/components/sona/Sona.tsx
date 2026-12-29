@@ -1,0 +1,283 @@
+import { useQuery } from '@tanstack/react-query'
+import { useServerFn } from '@tanstack/react-start'
+import { MessageCircle, Send, Sparkles, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/Button'
+import { SUBJECT_SLUGS, type SubjectSlug } from '@/lib/constants'
+import { useHydrated } from '@/lib/useHydrated'
+import { getSessionFn } from '@/server/auth.functions'
+import { askSonaFn } from '@/server/sona.functions'
+
+type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; mode?: 'ai' | 'coach' }
+
+const STARTERS = [
+  'Explain photosynthesis in simple steps',
+  'How do I start a trigonometry identity?',
+  'I keep mixing up momentum and impulse',
+]
+
+const WELCOME: ChatMessage = {
+  id: 'welcome',
+  role: 'assistant',
+  content:
+    'Hi, I’m Sona, your MP Academy study coach. I can help you understand a concept, choose a method, or work through a tricky step in Mathematics, Physics or Life Sciences. What are you working on?',
+}
+
+function Sona() {
+  const fetchSession = useServerFn(getSessionFn)
+  const askSona = useServerFn(askSonaFn)
+  const { data: user } = useQuery({ queryKey: ['session'], queryFn: () => fetchSession(), staleTime: 0 })
+
+  const hydrated = useHydrated()
+  const [open, setOpen] = useState(false)
+  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME])
+  const [input, setInput] = useState('')
+  const [pending, setPending] = useState(false)
+  const [subject, setSubject] = useState<SubjectSlug | 'general'>('general')
+  const [mode, setMode] = useState<'ai' | 'coach' | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const launcherRef = useRef<HTMLButtonElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+
+  const isStudent = user?.role === 'student'
+
+  const openPanel = useCallback(() => {
+    setOpen(true)
+    setError(null)
+  }, [])
+
+  const closePanel = useCallback(() => {
+    setOpen(false)
+    window.setTimeout(() => launcherRef.current?.focus(), 0)
+  }, [])
+
+  useEffect(() => {
+    const handler = () => openPanel()
+    window.addEventListener('mp:open-sona', handler)
+    return () => window.removeEventListener('mp:open-sona', handler)
+  }, [openPanel])
+
+  useEffect(() => {
+    if (!open) return
+    inputRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closePanel()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open, closePanel])
+
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
+  }, [messages, pending, open])
+
+  async function sendMessage(raw: string) {
+    const text = raw.trim()
+    if (!text || pending) return
+    setError(null)
+    setInput('')
+    const userMessage: ChatMessage = { id: `u-${Date.now()}`, role: 'user', content: text }
+    setMessages((current) => [...current, userMessage])
+    setPending(true)
+    try {
+      const response = await askSona({ data: { message: text, subject } })
+      if (!response.ok) {
+        setMessages((current) => [
+          ...current,
+          { id: `a-${Date.now()}`, role: 'assistant', content: response.error },
+        ])
+        return
+      }
+      setMode(response.data.mode)
+      setMessages((current) => [
+        ...current,
+        { id: `a-${Date.now()}`, role: 'assistant', content: response.data.reply, mode: response.data.mode },
+      ])
+    } catch {
+      setError('Sona could not reply just now. Check your connection and try again.')
+    } finally {
+      setPending(false)
+      window.setTimeout(() => inputRef.current?.focus(), 0)
+    }
+  }
+
+  if (!hydrated || !isStudent) return null
+
+  return (
+    <>
+      {!open && (
+        <button
+          ref={launcherRef}
+          type="button"
+          onClick={openPanel}
+          className="btn btn-primary fixed bottom-5 right-5 z-40 shadow-[0_16px_40px_-16px_rgba(13,35,64,0.65)] sm:bottom-6 sm:right-6"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+        >
+          <Sparkles size={16} className="flex-none text-gold" aria-hidden="true" />
+          <span>Sona · Study coach</span>
+          <span className="btn-chevron" aria-hidden="true">→</span>
+        </button>
+      )}
+
+      {open && (
+        <div className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[398px]">
+          <section
+            id="sona-panel"
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby="sona-title"
+            className="sona-panel flex h-[min(620px,78dvh)] flex-col overflow-hidden border border-line border-t-4 border-t-gold bg-white shadow-[0_30px_70px_-24px_rgba(8,26,48,0.7)]"
+          >
+            <header className="flex items-center justify-between gap-3 bg-navy px-4 py-3.5 text-white">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-9 w-9 flex-none items-center justify-center border border-gold/70 bg-white/5 text-gold">
+                  <MessageCircle size={18} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 id="sona-title" className="font-display text-[0.95rem] font-semibold leading-none text-white">Sona</h2>
+                  <p className="mt-1 text-[0.66rem] font-semibold uppercase tracking-[0.14em] text-white/50">Study coach · Grades 10–12</p>
+                </div>
+              </div>
+              <button type="button" className="btn-icon h-9 w-9" aria-label="Close Sona" onClick={closePanel}>
+                <X size={17} aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-2.5">
+              <label htmlFor="sona-subject" className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[#63798b]">
+                Subject
+              </label>
+              <select
+                id="sona-subject"
+                value={subject}
+                onChange={(event) => setSubject(event.target.value as SubjectSlug | 'general')}
+                className="border border-line bg-white px-2 py-1.5 text-xs font-medium text-navy focus:border-teal focus:outline-none"
+              >
+                <option value="general">General study help</option>
+                {SUBJECT_SLUGS.map((slug) => (
+                  <option key={slug} value={slug}>
+                    {slug === 'mathematics' ? 'Mathematics' : slug === 'physics' ? 'Physics' : 'Life Sciences'}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {mode === 'coach' && (
+              <p className="border-b border-gold/40 bg-[#fdf5e4] px-4 py-2 text-[0.7rem] leading-relaxed text-[#624913]" role="status">
+                Study-coach mode: the AI Gateway is not connected in this workspace, so Sona is using its built-in coaching routines.
+              </p>
+            )}
+
+            <div
+              ref={listRef}
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions"
+              aria-label="Conversation with Sona"
+              className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-paper p-4"
+            >
+              {messages.map((message) => (
+                <div key={message.id} className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                  <div
+                    className={
+                      message.role === 'user'
+                        ? 'max-w-[86%] bg-navy px-3.5 py-2.5 text-[0.86rem] leading-relaxed text-white'
+                        : 'max-w-[94%] border border-line bg-white px-3.5 py-3 text-[0.86rem] leading-relaxed text-ink'
+                    }
+                  >
+                    {message.role === 'assistant' && (
+                      <p className="mb-1.5 flex items-center gap-1.5 font-display text-[0.64rem] font-semibold uppercase tracking-[0.14em] text-teal-deep">
+                        <Sparkles size={11} aria-hidden="true" />
+                        {message.mode === 'ai' ? 'Sona · AI' : 'Sona'}
+                      </p>
+                    )}
+                    <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                  </div>
+                </div>
+              ))}
+
+              {messages.length === 1 && !pending && (
+                <div className="pt-1">
+                  <p className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-[#6a7f91]">Try asking</p>
+                  <div className="mt-2 flex flex-col gap-2">
+                    {STARTERS.map((starter) => (
+                      <button
+                        key={starter}
+                        type="button"
+                        onClick={() => void sendMessage(starter)}
+                        className="border border-b-[3px] border-line border-b-gold bg-white px-3 py-2 text-left text-[0.8rem] font-medium text-navy transition-colors hover:border-teal hover:bg-teal hover:text-white"
+                      >
+                        {starter}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {pending && (
+                <div className="flex justify-start">
+                  <div className="border border-line bg-white px-3.5 py-3" role="status" aria-label="Sona is thinking">
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 animate-pulse bg-teal" />
+                      <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:150ms]" />
+                      <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:300ms]" />
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {error && (
+              <p className="border-t border-red/25 bg-[#fbeeed] px-4 py-2 text-xs font-medium leading-relaxed text-[#7b1c16]" role="alert">
+                {error}
+              </p>
+            )}
+
+            <form
+              className="border-t border-line bg-white p-3"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void sendMessage(input)
+              }}
+            >
+              <label htmlFor="sona-message" className="sr-only">Ask Sona a study question</label>
+              <div className="flex items-end gap-2">
+                <textarea
+                  ref={inputRef}
+                  id="sona-message"
+                  rows={2}
+                  maxLength={1200}
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter' || event.shiftKey) return
+                    if (event.nativeEvent.isComposing || event.keyCode === 229) return
+                    event.preventDefault()
+                    void sendMessage(input)
+                  }}
+                  placeholder="Ask about a concept, method or step…"
+                  className="field-textarea min-h-[54px] flex-1 resize-none px-3 py-2 text-sm"
+                />
+                <Button type="submit" size="sm" className="h-[54px] flex-none" loading={pending} disabled={!input.trim() || pending}>
+                  <span className="sr-only sm:not-sr-only">Send</span>
+                  <Send size={15} aria-hidden="true" />
+                </Button>
+              </div>
+              <p className="mt-2 text-[0.66rem] leading-relaxed text-[#708596]">
+                Sona gives study guidance, not official marking. Sona is paused while any assessment is open. Enter sends · Shift + Enter adds a line.
+              </p>
+            </form>
+          </section>
+        </div>
+      )}
+    </>
+  )
+}
+
+export { Sona }
