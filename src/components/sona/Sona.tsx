@@ -1,25 +1,36 @@
 import { useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { MessageCircle, Send, Sparkles, X } from 'lucide-react'
+import { MessageCircle, Send, Sparkles, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { SUBJECT_SLUGS, type SubjectSlug } from '@/lib/constants'
 import { useHydrated } from '@/lib/useHydrated'
 import { getSessionFn } from '@/server/auth.functions'
 
-type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; mode?: 'ai' | 'coach' }
+type ChatMessage = {
+  id: string
+  role: 'user' | 'assistant' | 'notice'
+  content: string
+  mode?: 'ai' | 'coach'
+  stopped?: boolean
+}
 
 type SonaStreamEvent =
   | { type: 'delta'; text: string }
   | { type: 'reply'; mode: 'ai' | 'coach'; text: string }
   | { type: 'done'; mode: 'ai' | 'coach' }
 
-async function readSonaStream(body: ReadableStream<Uint8Array>, onEvent: (event: SonaStreamEvent) => void) {
+async function readSonaStream(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (event: SonaStreamEvent) => void,
+  signal?: AbortSignal,
+) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
   try {
     while (true) {
+      if (signal?.aborted) break
       const { done, value } = await reader.read()
       if (done) break
       buffer += decoder.decode(value, { stream: true })
@@ -43,6 +54,9 @@ async function readSonaStream(body: ReadableStream<Uint8Array>, onEvent: (event:
       }
     }
   } finally {
+    if (signal?.aborted) {
+      await reader.cancel().catch(() => {})
+    }
     reader.releaseLock()
   }
 }
@@ -120,6 +134,7 @@ function Sona() {
   const launcherRef = useRef<HTMLButtonElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
 
   const isStudent = user?.role === 'student'
 
@@ -127,6 +142,12 @@ function Sona() {
     setOpen(true)
     setError(null)
   }, [])
+
+  const stopReply = useCallback(() => {
+    abortRef.current?.abort()
+  }, [])
+
+  useEffect(() => () => abortRef.current?.abort(), [])
 
   const closePanel = useCallback(() => {
     setOpen(false)
@@ -162,6 +183,8 @@ function Sona() {
     setError(null)
     setInput('')
     const assistantId = `a-${Date.now()}`
+    const controller = new AbortController()
+    abortRef.current = controller
     setMessages((current) => [...current, { id: `u-${Date.now()}`, role: 'user', content: text }])
     setPending(true)
     setStreamingId(null)
@@ -170,6 +193,7 @@ function Sona() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ message: text, subject }),
+        signal: controller.signal,
       })
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null
@@ -184,30 +208,44 @@ function Sona() {
         return
       }
       if (!response.body) throw new Error('Sona reply stream was empty.')
-      await readSonaStream(response.body, (event) => {
-        if (event.type === 'delta') {
-          setStreamingId((current) => current ?? assistantId)
-          setMessages((current) => {
-            if (current.some((message) => message.id === assistantId)) {
-              return current.map((message) =>
-                message.id === assistantId ? { ...message, content: message.content + event.text } : message,
-              )
-            }
-            return [...current, { id: assistantId, role: 'assistant', content: event.text, mode: 'ai' }]
-          })
-        } else if (event.type === 'reply') {
-          setMode(event.mode)
-          setMessages((current) => [
-            ...current,
-            { id: assistantId, role: 'assistant', content: event.text, mode: event.mode },
-          ])
-        } else {
-          setMode(event.mode)
-        }
-      })
+      await readSonaStream(
+        response.body,
+        (event) => {
+          if (event.type === 'delta') {
+            setStreamingId((current) => current ?? assistantId)
+            setMessages((current) => {
+              if (current.some((message) => message.id === assistantId)) {
+                return current.map((message) =>
+                  message.id === assistantId ? { ...message, content: message.content + event.text } : message,
+                )
+              }
+              return [...current, { id: assistantId, role: 'assistant', content: event.text, mode: 'ai' }]
+            })
+          } else if (event.type === 'reply') {
+            setMode(event.mode)
+            setMessages((current) => [
+              ...current,
+              { id: assistantId, role: 'assistant', content: event.text, mode: event.mode },
+            ])
+          } else {
+            setMode(event.mode)
+          }
+        },
+        controller.signal,
+      )
     } catch {
-      setError('Sona could not reply just now. Check your connection and try again.')
+      if (controller.signal.aborted) {
+        setMessages((current) => {
+          if (current.some((message) => message.id === assistantId)) {
+            return current.map((message) => (message.id === assistantId ? { ...message, stopped: true } : message))
+          }
+          return [...current, { id: `n-${Date.now()}`, role: 'notice', content: 'Reply cancelled.' }]
+        })
+      } else {
+        setError('Sona could not reply just now. Check your connection and try again.')
+      }
     } finally {
+      if (abortRef.current === controller) abortRef.current = null
       setPending(false)
       setStreamingId(null)
       window.setTimeout(() => inputRef.current?.focus(), 0)
@@ -291,33 +329,43 @@ function Sona() {
               aria-label="Conversation with Sona"
               className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-paper p-4"
             >
-              {messages.map((message) => (
-                <div key={message.id} className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
-                  <div
-                    className={
-                      message.role === 'user'
-                        ? 'max-w-[86%] bg-navy px-3.5 py-2.5 text-[0.86rem] leading-relaxed text-white'
-                        : 'max-w-[94%] border border-line bg-white px-3.5 py-3 text-[0.86rem] leading-relaxed text-ink'
-                    }
-                  >
-                    {message.role === 'assistant' && (
-                      <p className="mb-1.5 flex items-center gap-1.5 font-display text-[0.64rem] font-semibold uppercase tracking-[0.14em] text-teal-deep">
-                        <Sparkles size={11} aria-hidden="true" />
-                        {message.mode === 'ai' ? 'Sona · AI' : 'Sona'}
-                      </p>
-                    )}
-                    <p className="whitespace-pre-wrap break-words">
+              {messages.map((message) => {
+                if (message.role === 'notice') {
+                  return (
+                    <p key={message.id} className="text-center text-[0.7rem] font-medium text-[#63798b]">
                       {message.content}
-                      {pending && message.id === streamingId && (
-                        <span
-                          aria-hidden="true"
-                          className="ml-0.5 inline-block h-[1em] w-[0.4em] translate-y-[0.15em] animate-pulse bg-teal"
-                        />
-                      )}
                     </p>
+                  )
+                }
+                return (
+                  <div key={message.id} className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                    <div
+                      className={
+                        message.role === 'user'
+                          ? 'max-w-[86%] bg-navy px-3.5 py-2.5 text-[0.86rem] leading-relaxed text-white'
+                          : 'max-w-[94%] border border-line bg-white px-3.5 py-3 text-[0.86rem] leading-relaxed text-ink'
+                      }
+                    >
+                      {message.role === 'assistant' && (
+                        <p className="mb-1.5 flex items-center gap-1.5 font-display text-[0.64rem] font-semibold uppercase tracking-[0.14em] text-teal-deep">
+                          <Sparkles size={11} aria-hidden="true" />
+                          {message.mode === 'ai' ? 'Sona · AI' : 'Sona'}
+                          {message.stopped && <span className="text-[#63798b]">· Stopped</span>}
+                        </p>
+                      )}
+                      <p className="whitespace-pre-wrap break-words">
+                        {message.content}
+                        {pending && message.id === streamingId && (
+                          <span
+                            aria-hidden="true"
+                            className="ml-0.5 inline-block h-[1em] w-[0.4em] translate-y-[0.15em] animate-pulse bg-teal"
+                          />
+                        )}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
 
               {messages.length === 1 && !pending && (
                 <div className="pt-1">
@@ -371,13 +419,30 @@ function Sona() {
                   placeholder="Ask about a concept, method or step…"
                   className="field-textarea min-h-[54px] flex-1 resize-none px-3 py-2 text-sm"
                 />
-                <Button type="submit" size="sm" className="h-[54px] flex-none" loading={pending} disabled={!input.trim() || pending}>
-                  <span className="sr-only sm:not-sr-only">Send</span>
-                  <Send size={15} aria-hidden="true" />
-                </Button>
+                {pending ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    chevron={false}
+                    className="h-[54px] flex-none"
+                    aria-label="Stop Sona's reply"
+                    onClick={stopReply}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Square size={12} fill="currentColor" aria-hidden="true" />
+                      Stop
+                    </span>
+                  </Button>
+                ) : (
+                  <Button type="submit" size="sm" className="h-[54px] flex-none" disabled={!input.trim()}>
+                    <span className="sr-only sm:not-sr-only">Send</span>
+                    <Send size={15} aria-hidden="true" />
+                  </Button>
+                )}
               </div>
               <p className="mt-2 text-[0.66rem] leading-relaxed text-[#708596]">
-                Sona gives study guidance, not official marking. AI replies stream in as Sona writes them and can take a minute to start. Sona is paused while any assessment is open. Enter sends · Shift + Enter adds a line.
+                Sona gives study guidance, not official marking. AI replies stream in as Sona writes them and can take a minute to start. Stop cancels a slow reply. Sona is paused while any assessment is open. Enter sends · Shift + Enter adds a line.
               </p>
             </form>
           </section>
