@@ -14,6 +14,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@node-rs/argon2": "^2.2.2",
+    "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-router": "^1.172.1",

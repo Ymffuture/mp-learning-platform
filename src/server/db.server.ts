@@ -165,7 +165,8 @@ CREATE TABLE IF NOT EXISTS uploads (
   original_name text NOT NULL,
   mime text NOT NULL,
   size_bytes integer NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 5242880),
-  content_encrypted text NOT NULL,
+  content_encrypted text,
+  storage_path text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS uploads_user_idx ON uploads(user_id);
@@ -215,6 +216,9 @@ CREATE TABLE IF NOT EXISTS email_log (
 `
 
 const HOSTED_MIGRATIONS = `
+ALTER TABLE uploads ADD COLUMN IF NOT EXISTS storage_path text;
+ALTER TABLE uploads ALTER COLUMN content_encrypted DROP NOT NULL;
+
 ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
 
 CREATE TABLE IF NOT EXISTS oauth_accounts (

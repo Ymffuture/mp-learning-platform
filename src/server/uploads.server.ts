@@ -5,6 +5,12 @@ import { getCurrentUser, requireStudent } from './auth.server'
 import { decryptBuffer, encryptBuffer } from './crypto.server'
 import { getDb, type Db } from './db.server'
 import { consumeRateLimit } from './email.server'
+import {
+  downloadDocumentObject,
+  isObjectStorageConfigured,
+  removeDocumentObject,
+  uploadDocumentObject,
+} from './storage.server'
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 export type UploadKind = 'id' | 'results' | 'consent'
@@ -27,7 +33,8 @@ type UploadRow = {
   original_name: string
   mime: string
   size_bytes: number
-  content_encrypted: string
+  content_encrypted: string | null
+  storage_path: string | null
   created_at: string | Date
 }
 
@@ -117,11 +124,20 @@ export async function uploadDocument(input: {
 
   const id = randomUUID()
   const originalName = sanitiseFilename(input.originalName)
-  await db.query(
-    `INSERT INTO uploads (id, user_id, kind, original_name, mime, size_bytes, content_encrypted)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-    [id, user.id, input.kind, originalName, actualMime, bytes.length, encryptBuffer(bytes)],
-  )
+  // Ciphertext goes to Supabase Storage; the uploads row keeps only metadata so documents stay out of the database.
+  const encrypted = encryptBuffer(bytes)
+  const storagePath = isObjectStorageConfigured() ? `${user.id}/${id}.bin` : null
+  if (storagePath) await uploadDocumentObject(storagePath, Buffer.from(encrypted, 'utf8'))
+  try {
+    await db.query(
+      `INSERT INTO uploads (id, user_id, kind, original_name, mime, size_bytes, content_encrypted, storage_path)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [id, user.id, input.kind, originalName, actualMime, bytes.length, storagePath ? null : encrypted, storagePath],
+    )
+  } catch (error) {
+    if (storagePath) await removeDocumentObject(storagePath)
+    throw error
+  }
   const row = await db.one<UploadRow>(`SELECT * FROM uploads WHERE id = $1`, [id])
   if (!row) throw new AppError('UPLOAD_FAILED', 'The upload could not be saved. Please try again.')
   return metaFromRow(row)
@@ -135,7 +151,11 @@ export async function deleteUpload(input: { id: string }): Promise<void> {
   if (row.application_id) {
     throw new AppError('APPLICATION_LOCKED', 'Documents attached to a submitted application cannot be removed.')
   }
-  await db.query(`DELETE FROM uploads WHERE id = $1 AND user_id = $2 AND application_id IS NULL`, [row.id, user.id])
+  const deleted = await db.one<{ id: string }>(
+    `DELETE FROM uploads WHERE id = $1 AND user_id = $2 AND application_id IS NULL RETURNING id`,
+    [row.id, user.id],
+  )
+  if (deleted && row.storage_path) await removeDocumentObject(row.storage_path)
 }
 
 export async function listDraftUploads(userId: string): Promise<UploadMeta[]> {
@@ -167,9 +187,20 @@ export async function getDocumentForUser(id: string): Promise<{ filename: string
     }
   }
 
+  let payload: string
+  if (row.storage_path) {
+    const stored = await downloadDocumentObject(row.storage_path)
+    if (!stored) throw new AppError('NOT_FOUND', 'That document could not be found.')
+    payload = stored.toString('utf8')
+  } else if (row.content_encrypted) {
+    payload = row.content_encrypted
+  } else {
+    throw new AppError('NOT_FOUND', 'That document could not be found.')
+  }
+
   return {
     filename: sanitiseFilename(row.original_name),
     mime: row.mime,
-    bytes: decryptBuffer(row.content_encrypted),
+    bytes: decryptBuffer(payload),
   }
 }
