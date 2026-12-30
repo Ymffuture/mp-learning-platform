@@ -25,6 +25,63 @@ const globalStore = globalThis as unknown as {
   __mpDbKind?: Driver['kind']
 }
 
+const BILLING_AND_TUTOR_SCHEMA = `
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'programme';
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS period_index integer;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS due_date date;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS charge_ref text;
+CREATE INDEX IF NOT EXISTS payments_kind_idx ON payments(user_id, kind);
+
+CREATE TABLE IF NOT EXISTS renewal_reminders (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  payment_id text NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+  period_index integer NOT NULL,
+  due_date date NOT NULL,
+  amount_cents integer NOT NULL,
+  email_status text NOT NULL,
+  sent_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (payment_id, period_index)
+);
+
+CREATE TABLE IF NOT EXISTS tutor_threads (
+  id text PRIMARY KEY,
+  student_id text NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  student_last_read_at timestamptz,
+  tutor_last_read_at timestamptz,
+  last_message_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS tutor_messages (
+  id text PRIMARY KEY,
+  thread_id text NOT NULL REFERENCES tutor_threads(id) ON DELETE CASCADE,
+  sender_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sender_role text NOT NULL CHECK (sender_role IN ('student', 'tutor')),
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS tutor_messages_thread_idx ON tutor_messages(thread_id, created_at);
+
+CREATE TABLE IF NOT EXISTS tutor_presence (
+  user_id text PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  last_seen_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS last_minute_help_requests (
+  id text PRIMARY KEY,
+  student_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  thread_id text NOT NULL REFERENCES tutor_threads(id) ON DELETE CASCADE,
+  payment_id text REFERENCES payments(id) ON DELETE SET NULL,
+  assignment_title text NOT NULL,
+  due_at timestamptz NOT NULL,
+  note text,
+  fee_cents integer NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS last_minute_help_student_idx ON last_minute_help_requests(student_id, created_at);
+`
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id text PRIMARY KEY,
@@ -235,6 +292,7 @@ CREATE TABLE IF NOT EXISTS email_log (
   status text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+${BILLING_AND_TUTOR_SCHEMA}
 `
 
 const HOSTED_MIGRATIONS = `
@@ -276,6 +334,7 @@ CREATE TABLE IF NOT EXISTS assignment_progress (
   completed_at timestamptz,
   PRIMARY KEY (user_id, lesson_id)
 );
+${BILLING_AND_TUTOR_SCHEMA}
 `
 
 function remoteDatabaseUrl(): string | null {

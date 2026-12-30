@@ -258,3 +258,49 @@ export const sonaMessageSchema = z.object({
 })
 
 export const gradeNumberSchema = z.coerce.number().refine((value) => (GRADES as readonly number[]).includes(value))
+
+export const renewalChargeSchema = z.object({
+  periodIndex: z.number().int().min(1).max(600),
+})
+
+export const chargeCheckoutSchema = z.object({
+  paymentId: z.string().uuid(),
+})
+
+export const chargeManualPaymentSchema = z.object({
+  paymentId: z.string().uuid(),
+  method: z.enum(['payshap', 'bank_transfer', 'cash']),
+  reference: z
+    .string()
+    .trim()
+    .min(2, 'Enter the student ID or referral code you used as your payment reference.')
+    .max(80, 'Keep the reference under 80 characters.'),
+  note: z.string().trim().max(300, 'Keep the note under 300 characters.').optional().default(''),
+})
+
+export const tutorMessageSchema = z.object({
+  body: z.string().trim().min(1, 'Write a message first.').max(2000, 'Keep messages under 2000 characters.'),
+})
+
+export const lastMinuteHelpSchema = z.object({
+  assignmentTitle: z
+    .string()
+    .trim()
+    .min(2, 'Name the assignment or lesson you need help with.')
+    .max(140, 'Keep the title under 140 characters.'),
+  dueAt: z
+    .string()
+    .min(10, 'Choose when the work is due.')
+    .max(40)
+    .refine((value) => !Number.isNaN(Date.parse(value)), 'Choose a valid due date and time.'),
+  note: z.string().trim().max(600, 'Keep the note under 600 characters.').optional().default(''),
+})
+
+export const adminTutorReplySchema = z.object({
+  threadId: z.string().uuid(),
+  body: z.string().trim().min(1, 'Write a reply first.').max(2000, 'Keep replies under 2000 characters.'),
+})
+
+export const adminTutorThreadSchema = z.object({
+  threadId: z.string().uuid(),
+})

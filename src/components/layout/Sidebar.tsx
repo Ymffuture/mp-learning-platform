@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  MessagesSquare,
   NotebookPen,
   ReceiptText,
   ShieldCheck,
@@ -241,6 +242,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
           <NavRow to="/lessons" label="Lessons" icon={<BookOpen className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/lessons')} onNavigate={onNavigate} />
           <NavRow to="/assignments" label="Assignments" icon={<NotebookPen className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/assignments')} onNavigate={onNavigate} />
+          {isStudent && (
+            <NavRow to="/account/tutor" label="Tutor chat" icon={<MessagesSquare className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/tutor')} onNavigate={onNavigate} />
+          )}
           <NavRow to="/account/registration" label="Registration" icon={<UserPlus className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/registration')} onNavigate={onNavigate} />
           <NavRow to="/account/application" label="Application Status" icon={<FileCheck2 className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/application')} onNavigate={onNavigate} />
           <NavRow to="/account/payments" label="Payments" icon={<ReceiptText className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/payments')} onNavigate={onNavigate} />
@@ -273,6 +277,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   { label: 'Questions', to: '/admin/questions', icon: <ClipboardList className={iconClass} aria-hidden="true" /> },
                   { label: 'Applications', to: '/admin/applications', icon: <FileCheck2 className={iconClass} aria-hidden="true" /> },
                   { label: 'Payments', to: '/admin/payments', icon: <ReceiptText className={iconClass} aria-hidden="true" /> },
+                  { label: 'Tutor inbox', to: '/admin/messages', icon: <MessagesSquare className={iconClass} aria-hidden="true" /> },
                   { label: 'Profile', to: '/account/profile', icon: <UserRound className={iconClass} aria-hidden="true" /> },
                 ],
               }}

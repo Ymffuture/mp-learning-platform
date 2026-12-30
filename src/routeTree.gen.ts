@@ -20,9 +20,11 @@ import { Route as AccountProfileRouteImport } from './routes/account.profile'
 import { Route as AccountRegisterRouteImport } from './routes/account.register'
 import { Route as AccountRegistrationRouteImport } from './routes/account.registration'
 import { Route as AccountResetPasswordRouteImport } from './routes/account.reset-password'
+import { Route as AccountTutorRouteImport } from './routes/account.tutor'
 import { Route as AccountVerifyEmailRouteImport } from './routes/account.verify-email'
 import { Route as AdminApplicationsRouteImport } from './routes/admin.applications'
 import { Route as AdminLessonsRouteImport } from './routes/admin.lessons'
+import { Route as AdminMessagesRouteImport } from './routes/admin.messages'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminQuestionsRouteImport } from './routes/admin.questions'
 import { Route as ApiSonaRouteImport } from './routes/api.sona'
@@ -40,6 +42,7 @@ import { Route as LessonsSlugRouteImport } from './routes/lessons.$slug'
 import { Route as SubjectsSlugRouteImport } from './routes/subjects.$slug'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api.auth.google'
 import { Route as ApiAvatarsIdRouteImport } from './routes/api.avatars.$id'
+import { Route as ApiCronRenewalRemindersRouteImport } from './routes/api.cron.renewal-reminders'
 import { Route as ApiDocumentsIdRouteImport } from './routes/api.documents.$id'
 import { Route as ApiNotesSlugRouteImport } from './routes/api.notes.$slug'
 import { Route as ApiPaymentsWebhookRouteImport } from './routes/api.payments.webhook'
@@ -103,6 +106,11 @@ const AccountResetPasswordRoute = AccountResetPasswordRouteImport.update({
   path: '/account/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountTutorRoute = AccountTutorRouteImport.update({
+  id: '/account/tutor',
+  path: '/account/tutor',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountVerifyEmailRoute = AccountVerifyEmailRouteImport.update({
   id: '/account/verify-email',
   path: '/account/verify-email',
@@ -116,6 +124,11 @@ const AdminApplicationsRoute = AdminApplicationsRouteImport.update({
 const AdminLessonsRoute = AdminLessonsRouteImport.update({
   id: '/admin/lessons',
   path: '/admin/lessons',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminMessagesRoute = AdminMessagesRouteImport.update({
+  id: '/admin/messages',
+  path: '/admin/messages',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
@@ -203,6 +216,11 @@ const ApiAvatarsIdRoute = ApiAvatarsIdRouteImport.update({
   path: '/api/avatars/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronRenewalRemindersRoute = ApiCronRenewalRemindersRouteImport.update({
+  id: '/api/cron/renewal-reminders',
+  path: '/api/cron/renewal-reminders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDocumentsIdRoute = ApiDocumentsIdRouteImport.update({
   id: '/api/documents/$id',
   path: '/api/documents/$id',
@@ -253,9 +271,11 @@ export interface FileRoutesByFullPath {
   '/account/register': typeof AccountRegisterRoute
   '/account/registration': typeof AccountRegistrationRoute
   '/account/reset-password': typeof AccountResetPasswordRoute
+  '/account/tutor': typeof AccountTutorRoute
   '/account/verify-email': typeof AccountVerifyEmailRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/lessons': typeof AdminLessonsRoute
+  '/admin/messages': typeof AdminMessagesRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/questions': typeof AdminQuestionsRoute
   '/api/sona': typeof ApiSonaRoute
@@ -273,6 +293,7 @@ export interface FileRoutesByFullPath {
   '/lessons/': typeof LessonsIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/avatars/$id': typeof ApiAvatarsIdRoute
+  '/api/cron/renewal-reminders': typeof ApiCronRenewalRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute
@@ -293,9 +314,11 @@ export interface FileRoutesByTo {
   '/account/register': typeof AccountRegisterRoute
   '/account/registration': typeof AccountRegistrationRoute
   '/account/reset-password': typeof AccountResetPasswordRoute
+  '/account/tutor': typeof AccountTutorRoute
   '/account/verify-email': typeof AccountVerifyEmailRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/lessons': typeof AdminLessonsRoute
+  '/admin/messages': typeof AdminMessagesRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/questions': typeof AdminQuestionsRoute
   '/api/sona': typeof ApiSonaRoute
@@ -313,6 +336,7 @@ export interface FileRoutesByTo {
   '/lessons': typeof LessonsIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/avatars/$id': typeof ApiAvatarsIdRoute
+  '/api/cron/renewal-reminders': typeof ApiCronRenewalRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute
@@ -334,9 +358,11 @@ export interface FileRoutesById {
   '/account/register': typeof AccountRegisterRoute
   '/account/registration': typeof AccountRegistrationRoute
   '/account/reset-password': typeof AccountResetPasswordRoute
+  '/account/tutor': typeof AccountTutorRoute
   '/account/verify-email': typeof AccountVerifyEmailRoute
   '/admin/applications': typeof AdminApplicationsRoute
   '/admin/lessons': typeof AdminLessonsRoute
+  '/admin/messages': typeof AdminMessagesRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/questions': typeof AdminQuestionsRoute
   '/api/sona': typeof ApiSonaRoute
@@ -354,6 +380,7 @@ export interface FileRoutesById {
   '/lessons/': typeof LessonsIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/avatars/$id': typeof ApiAvatarsIdRoute
+  '/api/cron/renewal-reminders': typeof ApiCronRenewalRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute
@@ -376,9 +403,11 @@ export interface FileRouteTypes {
     | '/account/register'
     | '/account/registration'
     | '/account/reset-password'
+    | '/account/tutor'
     | '/account/verify-email'
     | '/admin/applications'
     | '/admin/lessons'
+    | '/admin/messages'
     | '/admin/payments'
     | '/admin/questions'
     | '/api/sona'
@@ -396,6 +425,7 @@ export interface FileRouteTypes {
     | '/lessons/'
     | '/api/auth/google'
     | '/api/avatars/$id'
+    | '/api/cron/renewal-reminders'
     | '/api/documents/$id'
     | '/api/notes/$slug'
     | '/api/payments/webhook'
@@ -416,9 +446,11 @@ export interface FileRouteTypes {
     | '/account/register'
     | '/account/registration'
     | '/account/reset-password'
+    | '/account/tutor'
     | '/account/verify-email'
     | '/admin/applications'
     | '/admin/lessons'
+    | '/admin/messages'
     | '/admin/payments'
     | '/admin/questions'
     | '/api/sona'
@@ -436,6 +468,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/api/auth/google'
     | '/api/avatars/$id'
+    | '/api/cron/renewal-reminders'
     | '/api/documents/$id'
     | '/api/notes/$slug'
     | '/api/payments/webhook'
@@ -456,9 +489,11 @@ export interface FileRouteTypes {
     | '/account/register'
     | '/account/registration'
     | '/account/reset-password'
+    | '/account/tutor'
     | '/account/verify-email'
     | '/admin/applications'
     | '/admin/lessons'
+    | '/admin/messages'
     | '/admin/payments'
     | '/admin/questions'
     | '/api/sona'
@@ -476,6 +511,7 @@ export interface FileRouteTypes {
     | '/lessons/'
     | '/api/auth/google'
     | '/api/avatars/$id'
+    | '/api/cron/renewal-reminders'
     | '/api/documents/$id'
     | '/api/notes/$slug'
     | '/api/payments/webhook'
@@ -497,9 +533,11 @@ export interface RootRouteChildren {
   AccountRegisterRoute: typeof AccountRegisterRoute
   AccountRegistrationRoute: typeof AccountRegistrationRoute
   AccountResetPasswordRoute: typeof AccountResetPasswordRoute
+  AccountTutorRoute: typeof AccountTutorRoute
   AccountVerifyEmailRoute: typeof AccountVerifyEmailRoute
   AdminApplicationsRoute: typeof AdminApplicationsRoute
   AdminLessonsRoute: typeof AdminLessonsRoute
+  AdminMessagesRoute: typeof AdminMessagesRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminQuestionsRoute: typeof AdminQuestionsRoute
   ApiSonaRoute: typeof ApiSonaRoute
@@ -517,6 +555,7 @@ export interface RootRouteChildren {
   LessonsIndexRoute: typeof LessonsIndexRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiAvatarsIdRoute: typeof ApiAvatarsIdRoute
+  ApiCronRenewalRemindersRoute: typeof ApiCronRenewalRemindersRoute
   ApiDocumentsIdRoute: typeof ApiDocumentsIdRoute
   ApiNotesSlugRoute: typeof ApiNotesSlugRoute
   ApiPaymentsWebhookRoute: typeof ApiPaymentsWebhookRoute
@@ -605,6 +644,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account/tutor': {
+      id: '/account/tutor'
+      path: '/account/tutor'
+      fullPath: '/account/tutor'
+      preLoaderRoute: typeof AccountTutorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/verify-email': {
       id: '/account/verify-email'
       path: '/account/verify-email'
@@ -624,6 +670,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/lessons'
       fullPath: '/admin/lessons'
       preLoaderRoute: typeof AdminLessonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/messages': {
+      id: '/admin/messages'
+      path: '/admin/messages'
+      fullPath: '/admin/messages'
+      preLoaderRoute: typeof AdminMessagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/payments': {
@@ -745,6 +798,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAvatarsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/renewal-reminders': {
+      id: '/api/cron/renewal-reminders'
+      path: '/api/cron/renewal-reminders'
+      fullPath: '/api/cron/renewal-reminders'
+      preLoaderRoute: typeof ApiCronRenewalRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/documents/$id': {
       id: '/api/documents/$id'
       path: '/api/documents/$id'
@@ -809,9 +869,11 @@ const rootRouteChildren: RootRouteChildren = {
   AccountRegisterRoute: AccountRegisterRoute,
   AccountRegistrationRoute: AccountRegistrationRoute,
   AccountResetPasswordRoute: AccountResetPasswordRoute,
+  AccountTutorRoute: AccountTutorRoute,
   AccountVerifyEmailRoute: AccountVerifyEmailRoute,
   AdminApplicationsRoute: AdminApplicationsRoute,
   AdminLessonsRoute: AdminLessonsRoute,
+  AdminMessagesRoute: AdminMessagesRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminQuestionsRoute: AdminQuestionsRoute,
   ApiSonaRoute: ApiSonaRoute,
@@ -829,6 +891,7 @@ const rootRouteChildren: RootRouteChildren = {
   LessonsIndexRoute: LessonsIndexRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiAvatarsIdRoute: ApiAvatarsIdRoute,
+  ApiCronRenewalRemindersRoute: ApiCronRenewalRemindersRoute,
   ApiDocumentsIdRoute: ApiDocumentsIdRoute,
   ApiNotesSlugRoute: ApiNotesSlugRoute,
   ApiPaymentsWebhookRoute: ApiPaymentsWebhookRoute,

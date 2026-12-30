@@ -6,11 +6,14 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { EmptyState, Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
 import { ManualPaymentPanel } from '@/components/payments/ManualPaymentPanel'
-import { PAIR_PRICES, SUBJECT_BY_SLUG, SUBJECT_SLUGS, formatZar, manualPaymentMethodLabel, pairKey, type SubjectSlug } from '@/lib/constants'
+import { ChargePaymentActions } from '@/components/payments/ChargePaymentActions'
+import { RenewalPanel } from '@/components/payments/RenewalPanel'
+import { PAIR_PRICES, SUBJECT_BY_SLUG, SUBJECT_SLUGS, formatZar, manualPaymentMethodLabel, pairKey, paymentKindLabel, type SubjectSlug } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
 import { requireStudentRoute } from '@/lib/guards'
 import { getApplicationStatusFn } from '@/server/application.functions'
 import { createPaymentIntentFn, listMyPaymentsFn, simulateDevPaymentFn } from '@/server/payment.functions'
+import { getRenewalOverviewFn } from '@/server/renewal.functions'
 
 export const Route = createFileRoute('/account/payments')({
   head: () => ({
@@ -29,6 +32,7 @@ export const Route = createFileRoute('/account/payments')({
     await Promise.all([
       context.queryClient.ensureQueryData({ queryKey: ['application-status'], queryFn: () => getApplicationStatusFn() }),
       context.queryClient.ensureQueryData({ queryKey: ['my-payments'], queryFn: () => listMyPaymentsFn() }),
+      context.queryClient.ensureQueryData({ queryKey: ['renewal-overview'], queryFn: () => getRenewalOverviewFn() }),
     ])
   },
   component: PaymentsPage,
@@ -39,21 +43,29 @@ function PaymentsPage() {
   const queryClient = useQueryClient()
   const fetchStatus = useServerFn(getApplicationStatusFn)
   const fetchPayments = useServerFn(listMyPaymentsFn)
+  const fetchRenewal = useServerFn(getRenewalOverviewFn)
   const createIntent = useServerFn(createPaymentIntentFn)
   const simulatePayment = useServerFn(simulateDevPaymentFn)
 
   const { data: statusResult } = useSuspenseQuery({ queryKey: ['application-status'], queryFn: () => fetchStatus() })
   const { data: paymentsResult } = useSuspenseQuery({ queryKey: ['my-payments'], queryFn: () => fetchPayments() })
+  const { data: renewalResult } = useSuspenseQuery({ queryKey: ['renewal-overview'], queryFn: () => fetchRenewal() })
   const [actionError, setActionError] = useState<string | null>(null)
   const [devPromptPaymentId, setDevPromptPaymentId] = useState<string | null>(null)
   const [simulateSuccess, setSimulateSuccess] = useState(false)
 
   const app = statusResult.ok ? statusResult.data : null
   const payments = paymentsResult.ok ? paymentsResult.data.payments : []
-  const latestPayment = payments[0] ?? null
-  const paidPayment = payments.find((payment) => payment.status === 'paid') ?? null
-  const pendingDevPayment = payments.find((payment) => payment.status === 'pending' && payment.provider === 'development') ?? null
-  const pendingManualPayment = payments.find((payment) => payment.status === 'pending' && payment.provider === 'manual') ?? null
+  const renewal = renewalResult.ok ? renewalResult.data : null
+  const programmePayments = payments.filter((payment) => payment.kind === 'programme')
+  const latestPayment = programmePayments[0] ?? null
+  const paidPayment = programmePayments.find((payment) => payment.status === 'paid') ?? null
+  const pendingDevPayment = programmePayments.find((payment) => payment.status === 'pending' && payment.provider === 'development') ?? null
+  const pendingManualPayment = programmePayments.find((payment) => payment.status === 'pending' && payment.provider === 'manual') ?? null
+  const helpCharges = payments.filter((payment) => payment.kind === 'last_minute' && payment.status === 'pending')
+  const latestPaidPayment = [...payments]
+    .filter((payment) => payment.status === 'paid')
+    .sort((a, b) => new Date(b.paidAt ?? 0).getTime() - new Date(a.paidAt ?? 0).getTime())[0] ?? null
   const activeDevId = simulateSuccess ? null : (devPromptPaymentId ?? pendingDevPayment?.id ?? null)
 
   const intentMutation = useMutation({
@@ -90,6 +102,8 @@ function PaymentsPage() {
       setDevPromptPaymentId(null)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['my-payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['renewal-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['tutor-chat'] }),
         queryClient.invalidateQueries({ queryKey: ['application-status'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['admin-payments'] }),
@@ -134,10 +148,15 @@ function PaymentsPage() {
           <Notice tone="warning" title="Payment cancelled">No payment was taken. You can start the payment again whenever you are ready.</Notice>
         </div>
       )}
-      {search.paid === '1' && paidPayment && (
+      {search.paid === '1' && latestPaidPayment && (
         <div className="mt-6">
           <Notice tone="success" title="Payment received and verified">
-            Your payment of {formatZar(paidPayment.amountCents / 100)} is confirmed. Your application can now enter the review queue.
+            Your payment of {formatZar(latestPaidPayment.amountCents / 100)} is confirmed.
+            {latestPaidPayment.kind === 'programme'
+              ? ' Your application can now enter the review queue.'
+              : latestPaidPayment.kind === 'renewal'
+                ? ' Your monthly renewal is up to date.'
+                : ' Your last-minute help payment is confirmed.'}
           </Notice>
         </div>
       )}
@@ -236,7 +255,7 @@ function PaymentsPage() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#6a7f91]">Amount payable</p>
                 <p className="mt-1 font-display text-4xl font-semibold text-navy">{formatZar(amountDueCents / 100)}</p>
-                <p className="mt-1 text-xs text-[#62788a]">South African rand (ZAR) · once-off programme fee</p>
+                <p className="mt-1 text-xs text-[#62788a]">South African rand (ZAR) · programme fee for month 1, then renews monthly</p>
               </div>
               <span className="tag">Server calculated</span>
             </div>
@@ -336,6 +355,52 @@ function PaymentsPage() {
         </div>
       )}
 
+      <RenewalPanel overview={renewal} studentReference={app?.reference} />
+
+      {helpCharges.length > 0 && (
+        <section className="mt-10" aria-labelledby="outstanding-charges-heading">
+          <div className="border-b border-line pb-3">
+            <p className="eyebrow">Outstanding</p>
+            <h2 id="outstanding-charges-heading" className="mt-1 text-2xl font-semibold">Last-minute help charges</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#52697c]">
+              Each last-minute school assignment help request is charged {formatZar((helpCharges[0]?.amountCents ?? 2300) / 100)}.
+              Pay it here to confirm your request.
+            </p>
+          </div>
+          <div className="mt-4 space-y-4">
+            {helpCharges.map((charge) => (
+              <article key={charge.id} className="panel p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="eyebrow">Last-minute assignment help</p>
+                    <h3 className="mt-1 text-lg font-semibold">
+                      {charge.payerNote?.replace(/^Last-minute help:\s*/i, '') || 'Assignment help'}
+                    </h3>
+                    <p className="mt-1 text-sm text-[#52697c]">
+                      {formatZar(charge.amountCents / 100)} · requested {formatDateTime(charge.createdAt)}
+                    </p>
+                  </div>
+                  <span className="tag tag-gold flex-none">Payment needed</span>
+                </div>
+                <div className="mt-5">
+                  <ChargePaymentActions
+                    key={charge.id}
+                    paymentId={charge.id}
+                    amountCents={charge.amountCents}
+                    provider={charge.provider}
+                    checkoutUrl={charge.checkoutUrl}
+                    manualMethod={charge.manualMethod}
+                    paymentReference={charge.paymentReference}
+                    payerNote={charge.payerNote}
+                    studentReference={app?.reference}
+                  />
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {payments.length > 0 && (
         <section className="mt-10" aria-labelledby="payment-history-heading">
           <div className="border-b border-line pb-3">
@@ -343,10 +408,11 @@ function PaymentsPage() {
             <h2 id="payment-history-heading" className="mt-1 text-2xl font-semibold">Payment records</h2>
           </div>
           <div className="panel mt-4 overflow-x-auto">
-            <table className="table-clean min-w-[720px]">
+            <table className="table-clean min-w-[860px]">
               <thead>
                 <tr>
                   <th>Date</th>
+                  <th>For</th>
                   <th>Subjects</th>
                   <th>Amount</th>
                   <th>Method</th>
@@ -360,6 +426,7 @@ function PaymentsPage() {
                       <span className="block text-sm font-medium text-navy">{formatDateTime(payment.createdAt)}</span>
                       {payment.paidAt && <span className="mt-0.5 block text-xs text-[#63798b]">Paid {formatDateTime(payment.paidAt)}</span>}
                     </td>
+                    <td className="text-sm">{paymentKindLabel(payment.kind, payment.periodIndex)}</td>
                     <td>{payment.subjects.map((slug) => SUBJECT_BY_SLUG[slug].name).join(' + ')}</td>
                     <td className="whitespace-nowrap font-display font-semibold text-navy">{formatZar(payment.amountCents / 100)}</td>
                     <td>

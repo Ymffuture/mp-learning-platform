@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Field'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
-import { STATUS_LABELS, SUBJECT_BY_SLUG, formatZar, manualPaymentMethodLabel, paymentProviderLabel, type ApplicationStatus } from '@/lib/constants'
+import { STATUS_LABELS, SUBJECT_BY_SLUG, formatZar, manualPaymentMethodLabel, paymentKindLabel, paymentProviderLabel, type ApplicationStatus } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
 import { requireAdminRoute } from '@/lib/guards'
 import { adminListPaymentsFn, adminReviewManualPaymentFn } from '@/server/payment.functions'
@@ -104,6 +104,7 @@ function AdminPaymentsPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-display text-sm font-semibold text-navy">{formatZar(payment.amountCents / 100)}</p>
+                      <p className="mt-0.5 text-xs font-medium text-teal-deep">{paymentKindLabel(payment.kind, payment.periodIndex)}</p>
                       <p className="mt-0.5 break-words text-xs text-[#63798b]">{payment.applicantEmail}</p>
                     </div>
                     <span className={`${payment.status === 'paid' ? 'tag tag-teal' : payment.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'} flex-none`}>
@@ -156,24 +157,26 @@ function AdminPaymentsPage() {
             <div className="relative hidden overflow-x-auto md:block">
               <table className="table-clean min-w-[960px]">
                 <thead>
-                  <tr>
-                    <th>Created</th>
-                    <th>Applicant</th>
-                    <th>Subjects</th>
-                    <th>Amount</th>
-                    <th>Method</th>
-                    <th>Application</th>
-                    <th>Payment</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {payments.map((payment) => (
-                    <tr key={payment.id}>
-                      <td className="whitespace-nowrap text-sm">
-                        {formatDateTime(payment.createdAt)}
-                        {payment.paidAt && <span className="mt-0.5 block text-xs text-[#63798b]">Paid {formatDateTime(payment.paidAt)}</span>}
-                      </td>
-                      <td className="text-sm">{payment.applicantEmail}</td>
+                <tr>
+                  <th>Created</th>
+                  <th>Applicant</th>
+                  <th>For</th>
+                  <th>Subjects</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Application</th>
+                  <th>Payment</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payments.map((payment) => (
+                  <tr key={payment.id}>
+                    <td className="whitespace-nowrap text-sm">
+                      {formatDateTime(payment.createdAt)}
+                      {payment.paidAt && <span className="mt-0.5 block text-xs text-[#63798b]">Paid {formatDateTime(payment.paidAt)}</span>}
+                    </td>
+                    <td className="text-sm">{payment.applicantEmail}</td>
+                    <td className="text-sm">{paymentKindLabel(payment.kind, payment.periodIndex)}</td>
                       <td className="text-sm">{payment.subjects.map((slug) => SUBJECT_BY_SLUG[slug].shortName).join(' + ')}</td>
                       <td className="whitespace-nowrap font-display text-sm font-semibold text-navy">{formatZar(payment.amountCents / 100)}</td>
                       <td className="text-sm">
@@ -257,6 +260,7 @@ function ManualReviewCard({ payment }: { payment: AdminPayment }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="tag tag-gold">Awaiting approval</span>
+            <span className="tag tag-navy">{paymentKindLabel(payment.kind, payment.periodIndex)}</span>
             <span className="tag">{manualPaymentMethodLabel(payment.manualMethod)}</span>
           </div>
           <p className="mt-3 font-display text-2xl font-semibold text-navy">{formatZar(payment.amountCents / 100)}</p>

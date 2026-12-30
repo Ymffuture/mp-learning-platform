@@ -693,7 +693,7 @@ export async function getDashboardData(): Promise<DashboardData> {
     `SELECT status, encrypted_data FROM applications WHERE user_id = $1`, [user.id],
   )
   const payment = await db.one<{ status: string; amount_cents: number }>(
-    `SELECT status, amount_cents FROM payments WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`, [user.id],
+    `SELECT status, amount_cents FROM payments WHERE user_id = $1 AND kind = 'programme' ORDER BY created_at DESC LIMIT 1`, [user.id],
   )
   let timetable: WeeklyTimetable | null = null
   if (application && application.status !== 'draft' && application.encrypted_data) {

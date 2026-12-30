@@ -326,7 +326,7 @@ export async function getApplicationStatus(): Promise<ApplicationTracking> {
   }
 
   const payment = await db.one<PaymentRow>(
-    `SELECT * FROM payments WHERE application_id = $1 ORDER BY created_at DESC LIMIT 1`,
+    `SELECT * FROM payments WHERE application_id = $1 AND kind = 'programme' ORDER BY created_at DESC LIMIT 1`,
     [application.id],
   )
   const amountDueCents = data ? priceForSubjects(data.subjectsChosen) * 100 : undefined
@@ -406,7 +406,7 @@ export async function adminListApplications(): Promise<{ applications: AdminAppl
     const payment = await db.one<PaymentRow>(
       `SELECT p.*, r.email AS reviewer_email
        FROM payments p LEFT JOIN users r ON r.id = p.reviewed_by
-       WHERE p.application_id = $1 ORDER BY p.created_at DESC LIMIT 1`,
+       WHERE p.application_id = $1 AND p.kind = 'programme' ORDER BY p.created_at DESC LIMIT 1`,
       [row.id],
     )
     applications.push({
@@ -457,7 +457,7 @@ export async function adminUpdateApplicationStatus(input: {
   if (application.status === 'draft') throw new AppError('INVALID_STATE', 'Draft applications cannot be reviewed.')
 
   const paid = await db.one<{ id: string }>(
-    `SELECT id FROM payments WHERE application_id = $1 AND status = 'paid' LIMIT 1`,
+    `SELECT id FROM payments WHERE application_id = $1 AND kind = 'programme' AND status = 'paid' LIMIT 1`,
     [application.id],
   )
   const transition = canTransitionApplicationStatus(application.status, input.status, Boolean(paid))

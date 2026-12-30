@@ -137,6 +137,26 @@ export const ASSIGNMENT_RULES = {
   optionsPerQuestion: 4,
 } as const
 
+export const BILLING_RULES = {
+  renewalEveryMonths: 1,
+  reminderDaysBefore: 3,
+  increaseEveryMonths: 3,
+  increaseRate: 0.15,
+  lastMinuteWindowHours: 24,
+  lastMinuteHelpFeeZar: 23,
+} as const
+
+export const PAYMENT_KINDS = ['programme', 'renewal', 'last_minute'] as const
+export type PaymentKind = (typeof PAYMENT_KINDS)[number]
+
+export function paymentKindLabel(kind: string | null | undefined, periodIndex?: number | null): string {
+  if (kind === 'renewal') {
+    return periodIndex ? `Monthly renewal · month ${periodIndex + 1}` : 'Monthly renewal'
+  }
+  if (kind === 'last_minute') return 'Last-minute assignment help'
+  return 'Programme fee'
+}
+
 export const SUBJECT_COMBINATIONS = [
   ['mathematics', 'physics'],
   ['mathematics', 'life-sciences'],

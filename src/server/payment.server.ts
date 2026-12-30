@@ -6,6 +6,7 @@ import {
   SUBJECT_BY_SLUG,
   formatZar,
   type ManualPaymentMethod,
+  type PaymentKind,
   type SubjectSlug,
 } from '@/lib/constants'
 import { priceInCents } from '@/lib/domain'
@@ -17,7 +18,7 @@ import { decryptString, getWebhookSecret } from './crypto.server'
 import { getDb, type Db } from './db.server'
 import { consumeRateLimit, getBaseUrl, isProduction, sendEmail } from './email.server'
 
-type PaymentRow = {
+export type PaymentRow = {
   id: string
   user_id: string
   application_id: string
@@ -37,6 +38,10 @@ type PaymentRow = {
   created_at: string | Date
   paid_at: string | Date | null
   webhook_events: unknown
+  kind: string | null
+  period_index: number | null
+  due_date: string | Date | null
+  charge_ref: string | null
 }
 
 function parseJson<T>(value: unknown, fallback: T): T {
@@ -78,13 +83,27 @@ export type PaymentSummary = {
   reviewedAt: string | null
   createdAt: string | null
   paidAt: string | null
+  kind: PaymentKind
+  periodIndex: number | null
+  dueDate: string | null
+  chargeRef: string | null
 }
 
 function sanitiseManualMethod(value: string | null): ManualPaymentMethod | null {
   return MANUAL_PAYMENT_METHODS.find((method) => method.value === value)?.value ?? null
 }
 
-function toSummary(row: PaymentRow): PaymentSummary {
+function sanitiseKind(value: string | null | undefined): PaymentKind {
+  return value === 'renewal' || value === 'last_minute' ? value : 'programme'
+}
+
+function toDateOnly(value: string | Date | null): string | null {
+  if (!value) return null
+  if (typeof value === 'string') return value.slice(0, 10)
+  return value.toISOString().slice(0, 10)
+}
+
+export function toSummary(row: PaymentRow): PaymentSummary {
   return {
     id: row.id,
     applicationId: row.application_id,
@@ -101,6 +120,10 @@ function toSummary(row: PaymentRow): PaymentSummary {
     reviewedAt: toIso(row.reviewed_at ?? null),
     createdAt: toIso(row.created_at),
     paidAt: toIso(row.paid_at),
+    kind: sanitiseKind(row.kind),
+    periodIndex: row.period_index ?? null,
+    dueDate: toDateOnly(row.due_date ?? null),
+    chargeRef: row.charge_ref ?? null,
   }
 }
 
@@ -164,7 +187,7 @@ export async function createPaymentIntent(input: { applicationId: string }): Pro
     throw new AppError('INVALID_STATE', 'Submit your application before making a payment.')
   }
 
-  const paid = await db.one<PaymentRow>(`SELECT * FROM payments WHERE application_id = $1 AND status = 'paid' LIMIT 1`, [application.id])
+  const paid = await db.one<PaymentRow>(`SELECT * FROM payments WHERE application_id = $1 AND kind = 'programme' AND status = 'paid' LIMIT 1`, [application.id])
   if (paid) {
     return {
       paymentId: paid.id,
@@ -185,7 +208,7 @@ export async function createPaymentIntent(input: { applicationId: string }): Pro
   }
 
   const existingPending = await db.one<PaymentRow>(
-    `SELECT * FROM payments WHERE application_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1`,
+    `SELECT * FROM payments WHERE application_id = $1 AND kind = 'programme' AND status = 'pending' ORDER BY created_at DESC LIMIT 1`,
     [application.id],
   )
   if (
@@ -299,13 +322,13 @@ export async function submitManualPayment(input: {
     throw new AppError('INVALID_STATE', 'Submit your application before making a payment.')
   }
 
-  const paid = await db.one<PaymentRow>(`SELECT * FROM payments WHERE application_id = $1 AND status = 'paid' LIMIT 1`, [application.id])
+  const paid = await db.one<PaymentRow>(`SELECT * FROM payments WHERE application_id = $1 AND kind = 'programme' AND status = 'paid' LIMIT 1`, [application.id])
   if (paid) throw new AppError('ALREADY_PROCESSING', 'This application has already been paid. No further payment is needed.')
 
   const { subjects, amountCents } = await resolvePayableSubjects(db, user.id, data)
 
   const existingPending = await db.one<PaymentRow>(
-    `SELECT * FROM payments WHERE application_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1`,
+    `SELECT * FROM payments WHERE application_id = $1 AND kind = 'programme' AND status = 'pending' ORDER BY created_at DESC LIMIT 1`,
     [application.id],
   )
   if (existingPending) {
@@ -315,12 +338,12 @@ export async function submitManualPayment(input: {
         [method, reference, note, existingPending.id],
       )
       await db.query(
-        `UPDATE payments SET status = 'cancelled' WHERE application_id = $1 AND status = 'pending' AND id <> $2`,
+        `UPDATE payments SET status = 'cancelled' WHERE application_id = $1 AND kind = 'programme' AND status = 'pending' AND id <> $2`,
         [application.id, existingPending.id],
       )
       return { paymentId: existingPending.id, amountCents, currency: 'ZAR', status: 'pending' }
     }
-    await db.query(`UPDATE payments SET status = 'cancelled' WHERE application_id = $1 AND status = 'pending'`, [application.id])
+    await db.query(`UPDATE payments SET status = 'cancelled' WHERE application_id = $1 AND kind = 'programme' AND status = 'pending'`, [application.id])
   }
 
   const paymentId = randomUUID()
@@ -590,14 +613,27 @@ export async function adminReviewManualPayment(input: {
 
   const reference = `MPA-${payment.application_id.slice(0, 8).toUpperCase()}`
   const approved = input.decision === 'approve'
+  const kind = sanitiseKind(payment.kind)
   const copy = approved
-    ? {
-        subject: 'Your MP Academy payment has been approved',
-        message: `We have verified your payment of ${formatZar(payment.amount_cents / 100)}. Your application can now move into review.`,
-      }
+    ? kind === 'renewal'
+      ? {
+          subject: 'Your MP Academy monthly renewal is confirmed',
+          message: `We have verified your monthly renewal payment of ${formatZar(payment.amount_cents / 100)}. Your programme renewal${payment.period_index ? ` for month ${payment.period_index + 1}` : ''} is paid.`,
+        }
+      : kind === 'last_minute'
+        ? {
+            subject: 'Your MP Academy last-minute help request is confirmed',
+            message: `We have verified your last-minute assignment help payment of ${formatZar(payment.amount_cents / 100)}. Your tutor has been alerted in your tutor chat.`,
+          }
+        : {
+            subject: 'Your MP Academy payment has been approved',
+            message: `We have verified your payment of ${formatZar(payment.amount_cents / 100)}. Your application can now move into review.`,
+          }
     : {
         subject: 'We could not verify your MP Academy payment',
-        message: 'We could not match your payment to a received PayShap, bank transfer or cash payment. Please check your details and submit the payment again, or contact admissions.',
+        message: kind === 'programme'
+          ? 'We could not match your payment to a received PayShap, bank transfer or cash payment. Please check your details and submit the payment again, or contact admissions.'
+          : 'We could not match this payment to money received. Please check your details and submit the payment again, or contact admissions.',
       }
   await sendEmail({
     db,

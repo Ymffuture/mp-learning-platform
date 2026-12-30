@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Field'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
+import { FeeSchedulePanel } from '@/components/profile/FeeSchedulePanel'
 import { useToast } from '@/components/ui/Toast'
 import { requireUserRoute } from '@/lib/guards'
 import { USERNAME_MAX_LENGTH, usernameSchema } from '@/lib/username'
@@ -314,6 +315,8 @@ function ProfilePage() {
           </section>
         </div>
       </div>
+
+      {!isAdmin && <FeeSchedulePanel enabled />}
     </PageShell>
   )
 }
