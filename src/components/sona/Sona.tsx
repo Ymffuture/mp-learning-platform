@@ -1,18 +1,29 @@
 import { useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { MessageCircle, Send, Sparkles, Square, X } from 'lucide-react'
+import { MessageCircle, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { MarkdownContent } from '@/components/MarkdownContent'
 import { Button } from '@/components/ui/Button'
 import { SUBJECT_SLUGS, type SubjectSlug } from '@/lib/constants'
 import { useHydrated } from '@/lib/useHydrated'
+import { cn } from '@/lib/utils'
 import { getSessionFn } from '@/server/auth.functions'
 
 type ChatMessage = {
   id: string
-  role: 'user' | 'assistant' | 'notice'
+  role: 'user' | 'assistant'
   content: string
   mode?: 'ai' | 'coach'
   stopped?: boolean
+  stoppedAfterSeconds?: number
+  replyTo?: string
+}
+
+let messageCounter = 0
+
+function nextMessageId(prefix: 'u' | 'a') {
+  messageCounter += 1
+  return `${prefix}-${Date.now()}-${messageCounter}`
 }
 
 type SonaStreamEvent =
@@ -128,7 +139,6 @@ function Sona() {
   const [pending, setPending] = useState(false)
   const [streamingId, setStreamingId] = useState<string | null>(null)
   const [subject, setSubject] = useState<SubjectSlug | 'general'>('general')
-  const [mode, setMode] = useState<'ai' | 'coach' | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const launcherRef = useRef<HTMLButtonElement>(null)
@@ -177,17 +187,32 @@ function Sona() {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
   }, [messages, pending, open])
 
-  async function sendMessage(raw: string) {
-    const text = raw.trim()
-    if (!text || pending) return
+  async function sendMessage(raw: string, options?: { retryOfId?: string }) {
+    if (pending) return
+    const retryTarget = options?.retryOfId
+      ? messages.find((message) => message.id === options.retryOfId)
+      : undefined
+    const text = (retryTarget?.replyTo ?? raw).trim()
+    if (!text) return
+
     setError(null)
-    setInput('')
-    const assistantId = `a-${Date.now()}`
+    const assistantId = nextMessageId('a')
     const controller = new AbortController()
     abortRef.current = controller
-    setMessages((current) => [...current, { id: `u-${Date.now()}`, role: 'user', content: text }])
+    if (retryTarget) {
+      const retryLatest = messages[messages.length - 1]?.id === retryTarget.id
+      setMessages((current) => {
+        if (retryLatest) return current.filter((message) => message.id !== retryTarget.id)
+        return [...current, { id: nextMessageId('u'), role: 'user', content: text }]
+      })
+    } else {
+      setInput('')
+      setMessages((current) => [...current, { id: nextMessageId('u'), role: 'user', content: text }])
+    }
     setPending(true)
     setStreamingId(null)
+    const startedAt = Date.now()
+    let settled = false
     try {
       const response = await fetch('/api/sona', {
         method: 'POST',
@@ -197,12 +222,14 @@ function Sona() {
       })
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null
+        settled = true
         setMessages((current) => [
           ...current,
           {
             id: assistantId,
             role: 'assistant',
             content: payload?.error ?? 'Sona could not reply just now. Please try again.',
+            replyTo: text,
           },
         ])
         return
@@ -222,25 +249,43 @@ function Sona() {
               return [...current, { id: assistantId, role: 'assistant', content: event.text, mode: 'ai' }]
             })
           } else if (event.type === 'reply') {
-            setMode(event.mode)
+            settled = true
             setMessages((current) => [
               ...current,
-              { id: assistantId, role: 'assistant', content: event.text, mode: event.mode },
+              { id: assistantId, role: 'assistant', content: event.text, mode: event.mode, replyTo: text },
             ])
           } else {
-            setMode(event.mode)
+            settled = true
           }
         },
         controller.signal,
       )
     } catch {
       if (controller.signal.aborted) {
-        setMessages((current) => {
-          if (current.some((message) => message.id === assistantId)) {
-            return current.map((message) => (message.id === assistantId ? { ...message, stopped: true } : message))
-          }
-          return [...current, { id: `n-${Date.now()}`, role: 'notice', content: 'Reply cancelled.' }]
-        })
+        if (!settled) {
+          const stoppedAfterSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
+          setMessages((current) => {
+            if (current.some((message) => message.id === assistantId)) {
+              return current.map((message) =>
+                message.id === assistantId
+                  ? { ...message, stopped: true, stoppedAfterSeconds, replyTo: text }
+                  : message,
+              )
+            }
+            return [
+              ...current,
+              {
+                id: assistantId,
+                role: 'assistant',
+                content: '',
+                mode: 'ai',
+                stopped: true,
+                stoppedAfterSeconds,
+                replyTo: text,
+              },
+            ]
+          })
+        }
       } else {
         setError('Sona could not reply just now. Check your connection and try again.')
       }
@@ -251,6 +296,14 @@ function Sona() {
       window.setTimeout(() => inputRef.current?.focus(), 0)
     }
   }
+
+  function retryReply(message: ChatMessage) {
+    if (!message.replyTo) return
+    void sendMessage(message.replyTo, { retryOfId: message.id })
+  }
+
+  const lastMessage = messages[messages.length - 1]
+  const showingCoachFallback = lastMessage?.role === 'assistant' && lastMessage.mode === 'coach'
 
   if (!hydrated || !isStudent) return null
 
@@ -314,7 +367,7 @@ function Sona() {
               </select>
             </div>
 
-            {mode === 'coach' && (
+            {showingCoachFallback && (
               <p className="border-b border-gold/40 bg-[#fdf5e4] px-4 py-2 text-[0.7rem] leading-relaxed text-[#624913]" role="status">
                 Study-coach mode: the AI tutor is unavailable right now, so Sona is using her built-in coaching routines.
               </p>
@@ -330,38 +383,61 @@ function Sona() {
               className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-paper p-4"
             >
               {messages.map((message) => {
-                if (message.role === 'notice') {
-                  return (
-                    <p key={message.id} className="text-center text-[0.7rem] font-medium text-[#63798b]">
-                      {message.content}
-                    </p>
-                  )
-                }
+                const streaming = pending && message.id === streamingId
+                const isAiReply = message.role === 'assistant' && message.mode === 'ai'
                 return (
                   <div key={message.id} className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
                     <div
                       className={
                         message.role === 'user'
                           ? 'max-w-[86%] bg-navy px-3.5 py-2.5 text-[0.86rem] leading-relaxed text-white'
-                          : 'max-w-[94%] border border-line bg-white px-3.5 py-3 text-[0.86rem] leading-relaxed text-ink'
+                          : 'max-w-[94%] min-w-0 border border-line bg-white px-3.5 py-3 text-[0.86rem] leading-relaxed text-ink'
                       }
                     >
                       {message.role === 'assistant' && (
-                        <p className="mb-1.5 flex items-center gap-1.5 font-display text-[0.64rem] font-semibold uppercase tracking-[0.14em] text-teal-deep">
-                          <Sparkles size={11} aria-hidden="true" />
-                          {message.mode === 'ai' ? 'Sona · AI' : 'Sona'}
-                          {message.stopped && <span className="text-[#63798b]">· Stopped</span>}
-                        </p>
+                        <div className="mb-1.5 flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="flex items-center gap-1.5 font-display text-[0.64rem] font-semibold uppercase tracking-[0.14em] text-teal-deep">
+                              <Sparkles size={11} aria-hidden="true" />
+                              {message.mode === 'ai' ? 'Sona · AI' : 'Sona'}
+                            </p>
+                            {message.stopped && (
+                              <p className="mt-0.5 text-[0.68rem] font-medium leading-snug text-[#63798b]">
+                                Stopped after {formatElapsed(message.stoppedAfterSeconds ?? 0)}
+                              </p>
+                            )}
+                          </div>
+                          {message.stopped && (
+                            <button
+                              type="button"
+                              onClick={() => retryReply(message)}
+                              disabled={pending}
+                              aria-label={
+                                message.replyTo
+                                  ? `Retry Sona's reply to: ${message.replyTo}`
+                                  : "Retry Sona's reply"
+                              }
+                              className="-mr-1 -mt-1 inline-flex min-h-7 flex-none items-center gap-1 border border-line bg-white px-2 py-1 text-[0.68rem] font-semibold text-teal-deep transition-colors hover:border-teal hover:bg-teal hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <RotateCcw size={11} aria-hidden="true" />
+                              Retry
+                            </button>
+                          )}
+                        </div>
                       )}
-                      <p className="whitespace-pre-wrap break-words">
-                        {message.content}
-                        {pending && message.id === streamingId && (
-                          <span
-                            aria-hidden="true"
-                            className="ml-0.5 inline-block h-[1em] w-[0.4em] translate-y-[0.15em] animate-pulse bg-teal"
-                          />
-                        )}
-                      </p>
+                      {isAiReply ? (
+                        message.content ? (
+                          <div className={cn('sona-markdown', streaming && 'is-streaming')}>
+                            <MarkdownContent content={message.content} />
+                          </div>
+                        ) : message.stopped ? (
+                          <p className="text-[0.8rem] leading-relaxed text-[#63798b]">
+                            No reply text arrived before you stopped it.
+                          </p>
+                        ) : null
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                      )}
                     </div>
                   </div>
                 )
@@ -442,7 +518,7 @@ function Sona() {
                 )}
               </div>
               <p className="mt-2 text-[0.66rem] leading-relaxed text-[#708596]">
-                Sona gives study guidance, not official marking. AI replies stream in as Sona writes them and can take a minute to start. Stop cancels a slow reply. Sona is paused while any assessment is open. Enter sends · Shift + Enter adds a line.
+                Sona gives study guidance, not official marking. AI replies stream in as Sona writes them and can take a minute to start. Stop keeps the partial reply so you can retry. Sona is paused while any assessment is open. Enter sends · Shift + Enter adds a line.
               </p>
             </form>
           </section>
