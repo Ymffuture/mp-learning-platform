@@ -19,7 +19,6 @@
     "@tanstack/react-router": "^1.172.1",
     "@tanstack/react-start": "^1.170.3",
     "@vercel/analytics": "^2.0.1",
-    "ai": "^7.1.21",
     "clsx": "^2.1.1",
     "katex": "^0.19.4",
     "lucide-react": "^1.16.0",

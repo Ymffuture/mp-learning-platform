@@ -170,7 +170,7 @@ function Sona() {
 
             {mode === 'coach' && (
               <p className="border-b border-gold/40 bg-[#fdf5e4] px-4 py-2 text-[0.7rem] leading-relaxed text-[#624913]" role="status">
-                Study-coach mode: the AI Gateway is unavailable right now, so Sona is using her built-in coaching routines.
+                Study-coach mode: the AI tutor is unavailable right now, so Sona is using her built-in coaching routines.
               </p>
             )}
 
@@ -270,7 +270,7 @@ function Sona() {
                 </Button>
               </div>
               <p className="mt-2 text-[0.66rem] leading-relaxed text-[#708596]">
-                Sona gives study guidance, not official marking. Sona is paused while any assessment is open. Enter sends · Shift + Enter adds a line.
+                Sona gives study guidance, not official marking. AI replies can take a minute or so. Sona is paused while any assessment is open. Enter sends · Shift + Enter adds a line.
               </p>
             </form>
           </section>

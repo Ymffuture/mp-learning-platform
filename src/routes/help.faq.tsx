@@ -83,7 +83,7 @@ const FAQS: Array<{ q: string; a: string[] }> = [
     a: [
       'Sona is your study coach for Mathematics, Physics and Life Sciences. You can ask it to explain a concept, suggest a method or walk through a tricky step. It is available as a floating panel from your dashboard and lesson pages.',
       'Sona is paused automatically while you have an assessment in progress, both in the interface and on the server. It will not help you answer a live paper.',
-      'Sona gives study guidance, not official marking. When the AI Gateway is configured, questions are sent to a Vercel AI Gateway model to generate a reply. Without gateway credentials, Sona falls back to built-in study routines and says so in the panel. Requests are rate limited to 10 per five minutes per account.',
+      'Sona gives study guidance, not official marking. When AI tutoring is configured, questions are sent to an AI model through OpenRouter to generate a reply. If the AI service is unavailable or slow, Sona falls back to built-in study routines and says so in the panel. Requests are rate limited to 10 per five minutes per account.',
     ],
   },
   {

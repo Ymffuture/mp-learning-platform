@@ -43,9 +43,9 @@ We use your information to create and secure your account, deliver grade-specifi
 
 ## 4. Who can see your information
 
-Authorised MP Academy admissions and support staff can see the information needed to run your application and assessments. Our service providers process data on our behalf: hosting (Vercel), a PostgreSQL database provider where configured, an email delivery provider when configured, a payment provider when configured, and Vercel AI Gateway when Sona’s AI mode is enabled. We do not share your information for advertising.
+Authorised MP Academy admissions and support staff can see the information needed to run your application and assessments. Our service providers process data on our behalf: hosting (Vercel), a PostgreSQL database provider where configured, an email delivery provider when configured, a payment provider when configured, and OpenRouter (an AI model provider) when Sona’s AI mode is enabled. We do not share your information for advertising.
 
-When Sona’s AI mode is enabled, the text you send to Sona and the subject and grade context are processed by the AI model provider to generate a reply. Without AI Gateway credentials, Sona uses built-in study routines within our own server and does not send your question to an external AI provider.
+When Sona’s AI mode is enabled, the text you send to Sona and the subject and grade context are processed by the AI model provider (OpenRouter and the selected AI model) to generate a reply. If no AI provider credentials are configured or the AI service does not respond in time, Sona uses built-in study routines within our own server and does not send your question to an external AI provider.
 
 ## 5. How long we keep it
 

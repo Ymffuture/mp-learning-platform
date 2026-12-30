@@ -1,12 +1,11 @@
-import { generateText } from 'ai'
 import type { Grade, SubjectSlug } from '@/lib/constants'
 import { AppError } from '@/lib/errors'
 import { requireUser } from './auth.server'
 import { getDb } from './db.server'
+import { requestSonaReply } from './sona-ai.server'
 
 const RATE_LIMIT = 10
 const WINDOW_MS = 5 * 60 * 1000
-const MODEL = 'openai/gpt-6-luna-fast'
 
 export type SonaReply = {
   reply: string
@@ -177,25 +176,15 @@ export async function askSona(input: {
   }
 
   const grade = input.grade ?? (user.role === 'student' ? user.grade : 11)
-  const subjectLabel = input.subject === 'general' ? 'Mathematics, Physics or Life Sciences' : input.subject.replace('-', ' ')
-  const hasGatewayCredentials = Boolean(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)
+  const subjectLabel = input.subject === 'general' ? 'general study skills' : input.subject.replace('-', ' ')
+  const topicLine = input.topic ? `, currently on the topic "${input.topic}"` : ''
+  // The configured model reasons before replying and a longer brief adds tens of seconds
+  // of wait, so keep this prompt concise. Live assessments never reach the AI: the active
+  // attempt check above already answers with Sona paused.
+  const systemPrompt = `You are Sona, MP Academy's patient study coach for Grade ${grade} ${subjectLabel}${topicLine} (South African CAPS). Explain the idea first, then the method with numbered steps on separate lines, then ask one short check question. Reply in clear South African English, under 220 words, plain text only — no Markdown, tables or LaTeX. Never invent facts; if unsure, say what to check with your teacher.`
 
-  if (hasGatewayCredentials) {
-    try {
-      const { text } = await generateText({
-        model: MODEL,
-        instructions: `You are Sona, a patient study coach for MP Academy, a South African CAPS pathway for Grades 10 to 12. The learner is in Grade ${grade}, studying ${subjectLabel}${input.topic ? `, currently on the topic "${input.topic}"` : ''}. Reply in clear South African English. Use short paragraphs and simple numbered steps where useful. First build understanding, then show the method, then ask one short check-for-understanding question. Do not give a final answer to a live assessment, do not invent facts, and if the question is outside your confidence say what the learner should check with their teacher. Keep the full reply under 240 words. Use plain text only, with no tables or LaTeX.`,
-        prompt: `Learner's question: ${input.message}`,
-        maxOutputTokens: 520,
-        temperature: 0.35,
-        timeout: 20000,
-      })
-      const reply = text.trim()
-      if (reply) return { reply, mode: 'ai' }
-    } catch (error) {
-      console.error('[sona] AI Gateway request failed, using built-in coach:', error instanceof Error ? error.message : error)
-    }
-  }
+  const reply = await requestSonaReply(systemPrompt, `Learner's question: ${input.message}`)
+  if (reply) return { reply, mode: 'ai' }
 
   return { reply: localCoach(input.message, input.subject, input.topic, grade), mode: 'coach' }
 }
