@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { GRADES, SUBJECT_SLUGS } from './constants'
+import { usernameSchema } from './username'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
@@ -37,6 +38,7 @@ export const guardianConsentSchema = z.literal(
 
 export const signUpSchema = z.object({
   email: emailSchema,
+  username: usernameSchema,
   password: passwordSchema,
   grade: gradeSchema,
   dateOfBirth: dateOfBirthSchema,
@@ -44,6 +46,7 @@ export const signUpSchema = z.object({
 })
 
 export const completeGoogleSignUpSchema = z.object({
+  username: usernameSchema,
   grade: gradeSchema,
   dateOfBirth: dateOfBirthSchema,
   guardianConsent: guardianConsentSchema,

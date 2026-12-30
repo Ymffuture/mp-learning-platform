@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { verify } from '@node-rs/argon2'
 import { deleteCookie, getCookie, setCookie } from '@tanstack/react-start/server'
+import { avatarSourceFor, avatarSrc, type AvatarSource } from '@/lib/avatar'
 import type { Grade } from '@/lib/constants'
 import { AppError } from '@/lib/errors'
 import type {
@@ -9,6 +10,7 @@ import type {
   signInSchema,
   signUpSchema,
 } from '@/lib/schemas'
+import { normaliseUsername } from '@/lib/username'
 import type { z } from 'zod'
 import { getDb, type Db } from './db.server'
 import {
@@ -30,18 +32,48 @@ const RESET_TTL_MS = 30 * 60 * 1000
 export type SessionUser = {
   id: string
   email: string
+  username: string | null
+  avatarUrl: string | null
+  avatarSource: AvatarSource
   role: 'student' | 'admin'
   grade: Grade
+}
+
+export type SessionUserRow = {
+  id: string
+  email: string
+  username: string | null
+  role: 'student' | 'admin'
+  grade: Grade
+  avatar_path: string | null
+  avatar_url: string | null
+}
+
+export const SESSION_USER_COLUMNS = 'id, email, username, role, grade, avatar_path, avatar_url'
+
+export function toSessionUser(row: SessionUserRow): SessionUser {
+  return {
+    id: row.id,
+    email: row.email,
+    username: row.username ?? null,
+    role: row.role,
+    grade: row.grade,
+    avatarUrl: avatarSrc({ id: row.id, avatarPath: row.avatar_path, avatarUrl: row.avatar_url }),
+    avatarSource: avatarSourceFor({ avatarPath: row.avatar_path, avatarUrl: row.avatar_url }),
+  }
 }
 
 export type UserRow = {
   id: string
   email: string
+  username: string | null
   password_hash: string | null
   role: 'student' | 'admin'
   grade: Grade
   date_of_birth: string
   email_verified_at: string | null
+  avatar_path: string | null
+  avatar_url: string | null
 }
 
 let dummyHashPromise: Promise<string> | null = null
@@ -99,13 +131,13 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const token = getCookie(SESSION_COOKIE)
   if (!token) return null
   const db = await getDb()
-  const row = await db.one<SessionUser>(
-    `SELECT u.id, u.email, u.role, u.grade
+  const row = await db.one<SessionUserRow>(
+    `SELECT u.id, u.email, u.username, u.role, u.grade, u.avatar_path, u.avatar_url
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.id = $1 AND s.expires_at > now() AND u.email_verified_at IS NOT NULL`,
     [sha256(token)],
   )
-  return row ?? null
+  return row ? toSessionUser(row) : null
 }
 
 export async function requireUser(): Promise<SessionUser> {
@@ -184,18 +216,36 @@ export async function signUp(input: SignUpInput): Promise<{ devVerifyUrl?: strin
   }
 
   const email = input.email.toLowerCase()
+  const username = normaliseUsername(input.username)
   const existing = await db.one<{ id: string }>('SELECT id FROM users WHERE email = $1', [email])
   if (existing) {
     throw new AppError('EMAIL_IN_USE', 'An account with this email already exists. Sign in or reset your password.')
   }
+  const existingUsername = await db.one<{ id: string }>('SELECT id FROM users WHERE lower(username) = $1', [username])
+  if (existingUsername) {
+    throw new AppError('USERNAME_TAKEN', 'That username is already taken. Try another one.')
+  }
 
   const userId = randomUUID()
   const passwordHash = await hashPassword(input.password)
-  await db.query(
-    `INSERT INTO users (id, email, password_hash, role, grade, date_of_birth)
-     VALUES ($1, $2, $3, 'student', $4, $5)`,
-    [userId, email, passwordHash, input.grade, input.dateOfBirth],
-  )
+  try {
+    await db.query(
+      `INSERT INTO users (id, email, username, password_hash, role, grade, date_of_birth)
+       VALUES ($1, $2, $3, $4, 'student', $5, $6)`,
+      [userId, email, username, passwordHash, input.grade, input.dateOfBirth],
+    )
+  } catch (error) {
+    const pgError = error as { code?: string; constraint?: string }
+    if (pgError.code === '23505') {
+      if ((pgError.constraint ?? '').includes('username')) {
+        throw new AppError('USERNAME_TAKEN', 'That username is already taken. Try another one.')
+      }
+      if ((pgError.constraint ?? '').includes('email')) {
+        throw new AppError('EMAIL_IN_USE', 'An account with this email already exists. Sign in or reset your password.')
+      }
+    }
+    throw error
+  }
 
   const raw = await issueToken(db, userId, 'verify_email', VERIFY_TTL_MS)
   const verifyUrl = `${getBaseUrl()}/account/verify-email?token=${encodeURIComponent(raw)}`
@@ -244,14 +294,14 @@ export async function resendVerification(input: ResendInput): Promise<{ devVerif
 export async function verifyEmail(rawToken: string): Promise<SessionUser> {
   const db = await getDb()
   const { userId } = await consumeToken(db, rawToken, 'verify_email')
-  const updated = await db.one<SessionUser>(
+  const updated = await db.one<SessionUserRow>(
     `UPDATE users SET email_verified_at = now(), updated_at = now()
-     WHERE id = $1 RETURNING id, email, role, grade`,
+     WHERE id = $1 RETURNING ${SESSION_USER_COLUMNS}`,
     [userId],
   )
   if (!updated) throw new AppError('INVALID_TOKEN', 'This verification link is no longer valid.')
   await createSession(db, userId)
-  return updated
+  return toSessionUser(updated)
 }
 
 export async function signIn(input: SignInInput): Promise<SessionUser> {
@@ -281,7 +331,7 @@ export async function signIn(input: SignInInput): Promise<SessionUser> {
   }
 
   await createSession(db, user.id)
-  return { id: user.id, email: user.email, role: user.role, grade: user.grade }
+  return toSessionUser(user)
 }
 
 export async function forgotPassword(input: ForgotInput): Promise<{ devResetUrl?: string }> {

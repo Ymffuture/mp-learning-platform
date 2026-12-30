@@ -50,7 +50,8 @@ function DashboardPage() {
   }
 
   const data = result.data
-  const name = data.user.email.split('@')[0]?.replace(/[._-]+/g, ' ') ?? 'learner'
+  const rawName = data.user.username ?? data.user.email.split('@')[0] ?? 'learner'
+  const name = rawName.replace(/[._-]+/g, ' ')
   const displayName = name.charAt(0).toUpperCase() + name.slice(1)
   const entranceComplete = data.entrance.passedSubjects.length >= 1
   const inProgress = data.recent.find((item) => item.status === 'in_progress')

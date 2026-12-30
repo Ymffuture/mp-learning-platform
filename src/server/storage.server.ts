@@ -51,6 +51,25 @@ export async function downloadDocumentObject(path: string): Promise<Buffer | nul
   return Buffer.from(await data.arrayBuffer())
 }
 
+export async function uploadAvatarObject(path: string, payload: Buffer, contentType: string): Promise<void> {
+  const { error } = await requireStorageClient()
+    .storage.from(DOCUMENTS_BUCKET)
+    .upload(path, payload, { contentType, upsert: false })
+  if (error) {
+    console.error('[storage] Could not upload avatar object:', error.message)
+    throw new AppError('UPLOAD_FAILED', 'Your photo could not be saved right now. Please try again.')
+  }
+}
+
+export async function downloadAvatarObject(path: string): Promise<Buffer | null> {
+  const { data, error } = await requireStorageClient().storage.from(DOCUMENTS_BUCKET).download(path)
+  if (error || !data) {
+    console.error('[storage] Could not download avatar object:', error?.message ?? 'empty response')
+    return null
+  }
+  return Buffer.from(await data.arrayBuffer())
+}
+
 export async function removeDocumentObject(path: string): Promise<void> {
   const client = getStorageClient()
   if (!client) return

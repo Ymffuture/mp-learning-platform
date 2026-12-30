@@ -39,7 +39,15 @@ describe('Google ID token claims', () => {
       email: 'Learner@Example.co.za',
       emailVerified: true,
       name: 'Learner One',
+      picture: '',
     })
+  })
+
+  it('keeps a genuine Google profile photo and drops any other picture URL', () => {
+    const picture = 'https://lh3.googleusercontent.com/a/ACg8ocPhoto=s96-c'
+    expect(validateGoogleClaims({ ...baseClaims, picture }, options)?.picture).toBe(picture)
+    expect(validateGoogleClaims({ ...baseClaims, picture: 'https://evil.example/photo.png' }, options)?.picture).toBe('')
+    expect(validateGoogleClaims({ ...baseClaims, picture: 'javascript:alert(1)' }, options)?.picture).toBe('')
   })
 
   it('accepts the accounts.google.com issuer and string email_verified', () => {

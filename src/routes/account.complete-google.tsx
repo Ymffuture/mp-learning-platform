@@ -2,13 +2,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { useForm } from '@tanstack/react-form'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { Button } from '@/components/ui/Button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/Field'
 import { Notice } from '@/components/ui/PageHeader'
 import { fieldError, zodFieldError } from '@/lib/form'
 import { completeGoogleSignUpSchema } from '@/lib/schemas'
+import { USERNAME_MAX_LENGTH, usernameSchema } from '@/lib/username'
 import { completeGoogleSignUpFn, googlePendingSignUpFn } from '@/server/google.functions'
 
 export const Route = createFileRoute('/account/complete-google')({
@@ -23,6 +24,7 @@ export const Route = createFileRoute('/account/complete-google')({
 
 type GradeValue = 10 | 11 | 12
 type CompleteValues = {
+  username: string
   grade: GradeValue
   dateOfBirth: string
   guardianConsent: boolean
@@ -46,6 +48,7 @@ function CompleteGooglePage() {
 
   const form = useForm({
     defaultValues: {
+      username: '',
       grade: 10,
       dateOfBirth: '',
       guardianConsent: false,
@@ -56,6 +59,7 @@ function CompleteGooglePage() {
       try {
         const response = await completeSignUp({
           data: {
+            username: value.username,
             grade: value.grade,
             dateOfBirth: value.dateOfBirth,
             guardianConsent: true,
@@ -76,6 +80,11 @@ function CompleteGooglePage() {
       }
     },
   })
+
+  const suggestedUsername = googleAccount?.usernameSuggestion
+  useEffect(() => {
+    if (suggestedUsername) form.setFieldValue('username', suggestedUsername)
+  }, [suggestedUsername, form])
 
   if (checking) {
     return (
@@ -125,7 +134,7 @@ function CompleteGooglePage() {
     <AuthLayout
       eyebrow="One last step"
       title="Finish setting up your learner account."
-      description={`Signed in with Google as ${googleAccount.email}. We just need your grade and date of birth so lessons and papers match your level.`}
+      description={`Signed in with Google as ${googleAccount.email}. Choose a username and tell us your grade and date of birth so lessons and papers match your level.`}
       asideTitle="Your first waypoint is almost unlocked."
       asideText="Once your learner profile is complete, you can choose a subject and sit your first 20-minute entrance paper whenever you are ready."
       asidePoints={[
@@ -151,6 +160,30 @@ function CompleteGooglePage() {
           form.handleSubmit()
         }}
       >
+        <form.Field
+          name="username"
+          validators={{ onChange: ({ value }) => zodFieldError(usernameSchema.safeParse(value)) }}
+        >
+          {(field) => (
+            <TextField
+              id="google-username"
+              name={field.name}
+              label="Username"
+              placeholder="yourname"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={USERNAME_MAX_LENGTH}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(event) => field.handleChange(event.target.value)}
+              error={field.state.meta.isTouched ? fieldError(field.state.meta.errors[0]) : undefined}
+              hint="3–20 characters using letters, numbers and underscores. Shown as @username."
+              required
+            />
+          )}
+        </form.Field>
+
         <div className="grid gap-5 sm:grid-cols-2">
           <form.Field
             name="grade"

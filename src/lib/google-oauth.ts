@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
+import { isAllowedRemoteAvatarUrl } from './avatar'
 
 export function signOAuthPayload(payload: object, secret: string): string {
   const body = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
@@ -36,6 +37,7 @@ export type GoogleIdClaims = {
   email?: string
   email_verified?: boolean | string
   name?: string
+  picture?: string
   nonce?: string
   exp?: number
 }
@@ -45,6 +47,7 @@ export type GoogleIdentity = {
   email: string
   emailVerified: boolean
   name: string
+  picture: string
 }
 
 const GOOGLE_ISSUERS = new Set(['accounts.google.com', 'https://accounts.google.com'])
@@ -66,5 +69,6 @@ export function validateGoogleClaims(
     email: claims.email,
     emailVerified: claims.email_verified === true || claims.email_verified === 'true',
     name: typeof claims.name === 'string' ? claims.name : '',
+    picture: isAllowedRemoteAvatarUrl(claims.picture) ? claims.picture : '',
   }
 }

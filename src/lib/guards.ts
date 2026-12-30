@@ -21,6 +21,14 @@ export function safeRedirectTarget(target: unknown): string | null {
   return target
 }
 
+export async function requireUserRoute({ context, location }: GuardContext) {
+  const user = await loadSession(context.queryClient)
+  if (!user) {
+    throw redirect({ to: '/account/login', search: { redirect: location.href } })
+  }
+  return user
+}
+
 export async function requireStudentRoute({ context, location }: GuardContext) {
   const user = await loadSession(context.queryClient)
   if (!user) {

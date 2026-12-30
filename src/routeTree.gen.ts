@@ -16,6 +16,7 @@ import { Route as AccountDashboardRouteImport } from './routes/account.dashboard
 import { Route as AccountForgotPasswordRouteImport } from './routes/account.forgot-password'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
 import { Route as AccountPaymentsRouteImport } from './routes/account.payments'
+import { Route as AccountProfileRouteImport } from './routes/account.profile'
 import { Route as AccountRegisterRouteImport } from './routes/account.register'
 import { Route as AccountRegistrationRouteImport } from './routes/account.registration'
 import { Route as AccountResetPasswordRouteImport } from './routes/account.reset-password'
@@ -38,6 +39,7 @@ import { Route as LessonsIndexRouteImport } from './routes/lessons.index'
 import { Route as LessonsSlugRouteImport } from './routes/lessons.$slug'
 import { Route as SubjectsSlugRouteImport } from './routes/subjects.$slug'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api.auth.google'
+import { Route as ApiAvatarsIdRouteImport } from './routes/api.avatars.$id'
 import { Route as ApiDocumentsIdRouteImport } from './routes/api.documents.$id'
 import { Route as ApiNotesSlugRouteImport } from './routes/api.notes.$slug'
 import { Route as ApiPaymentsWebhookRouteImport } from './routes/api.payments.webhook'
@@ -79,6 +81,11 @@ const AccountLoginRoute = AccountLoginRouteImport.update({
 const AccountPaymentsRoute = AccountPaymentsRouteImport.update({
   id: '/account/payments',
   path: '/account/payments',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountProfileRoute = AccountProfileRouteImport.update({
+  id: '/account/profile',
+  path: '/account/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountRegisterRoute = AccountRegisterRouteImport.update({
@@ -191,6 +198,11 @@ const ApiAuthGoogleRoute = ApiAuthGoogleRouteImport.update({
   path: '/api/auth/google',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAvatarsIdRoute = ApiAvatarsIdRouteImport.update({
+  id: '/api/avatars/$id',
+  path: '/api/avatars/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDocumentsIdRoute = ApiDocumentsIdRouteImport.update({
   id: '/api/documents/$id',
   path: '/api/documents/$id',
@@ -237,6 +249,7 @@ export interface FileRoutesByFullPath {
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/login': typeof AccountLoginRoute
   '/account/payments': typeof AccountPaymentsRoute
+  '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
   '/account/registration': typeof AccountRegistrationRoute
   '/account/reset-password': typeof AccountResetPasswordRoute
@@ -259,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/assignments/': typeof AssignmentsIndexRoute
   '/lessons/': typeof LessonsIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
+  '/api/avatars/$id': typeof ApiAvatarsIdRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute
@@ -275,6 +289,7 @@ export interface FileRoutesByTo {
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/login': typeof AccountLoginRoute
   '/account/payments': typeof AccountPaymentsRoute
+  '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
   '/account/registration': typeof AccountRegistrationRoute
   '/account/reset-password': typeof AccountResetPasswordRoute
@@ -297,6 +312,7 @@ export interface FileRoutesByTo {
   '/assignments': typeof AssignmentsIndexRoute
   '/lessons': typeof LessonsIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
+  '/api/avatars/$id': typeof ApiAvatarsIdRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute
@@ -314,6 +330,7 @@ export interface FileRoutesById {
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/login': typeof AccountLoginRoute
   '/account/payments': typeof AccountPaymentsRoute
+  '/account/profile': typeof AccountProfileRoute
   '/account/register': typeof AccountRegisterRoute
   '/account/registration': typeof AccountRegistrationRoute
   '/account/reset-password': typeof AccountResetPasswordRoute
@@ -336,6 +353,7 @@ export interface FileRoutesById {
   '/assignments/': typeof AssignmentsIndexRoute
   '/lessons/': typeof LessonsIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
+  '/api/avatars/$id': typeof ApiAvatarsIdRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute
@@ -354,6 +372,7 @@ export interface FileRouteTypes {
     | '/account/forgot-password'
     | '/account/login'
     | '/account/payments'
+    | '/account/profile'
     | '/account/register'
     | '/account/registration'
     | '/account/reset-password'
@@ -376,6 +395,7 @@ export interface FileRouteTypes {
     | '/assignments/'
     | '/lessons/'
     | '/api/auth/google'
+    | '/api/avatars/$id'
     | '/api/documents/$id'
     | '/api/notes/$slug'
     | '/api/payments/webhook'
@@ -392,6 +412,7 @@ export interface FileRouteTypes {
     | '/account/forgot-password'
     | '/account/login'
     | '/account/payments'
+    | '/account/profile'
     | '/account/register'
     | '/account/registration'
     | '/account/reset-password'
@@ -414,6 +435,7 @@ export interface FileRouteTypes {
     | '/assignments'
     | '/lessons'
     | '/api/auth/google'
+    | '/api/avatars/$id'
     | '/api/documents/$id'
     | '/api/notes/$slug'
     | '/api/payments/webhook'
@@ -430,6 +452,7 @@ export interface FileRouteTypes {
     | '/account/forgot-password'
     | '/account/login'
     | '/account/payments'
+    | '/account/profile'
     | '/account/register'
     | '/account/registration'
     | '/account/reset-password'
@@ -452,6 +475,7 @@ export interface FileRouteTypes {
     | '/assignments/'
     | '/lessons/'
     | '/api/auth/google'
+    | '/api/avatars/$id'
     | '/api/documents/$id'
     | '/api/notes/$slug'
     | '/api/payments/webhook'
@@ -469,6 +493,7 @@ export interface RootRouteChildren {
   AccountForgotPasswordRoute: typeof AccountForgotPasswordRoute
   AccountLoginRoute: typeof AccountLoginRoute
   AccountPaymentsRoute: typeof AccountPaymentsRoute
+  AccountProfileRoute: typeof AccountProfileRoute
   AccountRegisterRoute: typeof AccountRegisterRoute
   AccountRegistrationRoute: typeof AccountRegistrationRoute
   AccountResetPasswordRoute: typeof AccountResetPasswordRoute
@@ -491,6 +516,7 @@ export interface RootRouteChildren {
   AssignmentsIndexRoute: typeof AssignmentsIndexRoute
   LessonsIndexRoute: typeof LessonsIndexRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
+  ApiAvatarsIdRoute: typeof ApiAvatarsIdRoute
   ApiDocumentsIdRoute: typeof ApiDocumentsIdRoute
   ApiNotesSlugRoute: typeof ApiNotesSlugRoute
   ApiPaymentsWebhookRoute: typeof ApiPaymentsWebhookRoute
@@ -549,6 +575,13 @@ declare module '@tanstack/react-router' {
       path: '/account/payments'
       fullPath: '/account/payments'
       preLoaderRoute: typeof AccountPaymentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/profile': {
+      id: '/account/profile'
+      path: '/account/profile'
+      fullPath: '/account/profile'
+      preLoaderRoute: typeof AccountProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/register': {
@@ -705,6 +738,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/avatars/$id': {
+      id: '/api/avatars/$id'
+      path: '/api/avatars/$id'
+      fullPath: '/api/avatars/$id'
+      preLoaderRoute: typeof ApiAvatarsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/documents/$id': {
       id: '/api/documents/$id'
       path: '/api/documents/$id'
@@ -765,6 +805,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountForgotPasswordRoute: AccountForgotPasswordRoute,
   AccountLoginRoute: AccountLoginRoute,
   AccountPaymentsRoute: AccountPaymentsRoute,
+  AccountProfileRoute: AccountProfileRoute,
   AccountRegisterRoute: AccountRegisterRoute,
   AccountRegistrationRoute: AccountRegistrationRoute,
   AccountResetPasswordRoute: AccountResetPasswordRoute,
@@ -787,6 +828,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssignmentsIndexRoute: AssignmentsIndexRoute,
   LessonsIndexRoute: LessonsIndexRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
+  ApiAvatarsIdRoute: ApiAvatarsIdRoute,
   ApiDocumentsIdRoute: ApiDocumentsIdRoute,
   ApiNotesSlugRoute: ApiNotesSlugRoute,
   ApiPaymentsWebhookRoute: ApiPaymentsWebhookRoute,

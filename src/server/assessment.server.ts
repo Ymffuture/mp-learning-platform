@@ -594,7 +594,7 @@ export async function getQuizCatalog(): Promise<QuizCatalog> {
 }
 
 export type DashboardData = {
-  user: { email: string; grade: Grade }
+  user: { email: string; username: string | null; grade: Grade }
   entrance: {
     choice: SubjectSlug[] | null
     passedSubjects: SubjectSlug[]
@@ -693,7 +693,7 @@ export async function getDashboardData(): Promise<DashboardData> {
   )
 
   return {
-    user: { email: user.email, grade: user.grade },
+    user: { email: user.email, username: user.username, grade: user.grade },
     entrance: { choice, passedSubjects, papers },
     quizzes: { completed: completedQuizzes, averagePercentage, weakTopics },
     lessons: {

@@ -10,7 +10,15 @@ import {
   type GoogleIdClaims,
 } from '@/lib/google-oauth'
 import type { completeGoogleSignUpSchema } from '@/lib/schemas'
-import { createSession, issueSessionToken, sessionSetCookieHeader, type SessionUser } from './auth.server'
+import { normaliseUsername, usernameSuggestion } from '@/lib/username'
+import {
+  createSession,
+  issueSessionToken,
+  sessionSetCookieHeader,
+  toSessionUser,
+  type SessionUser,
+  type SessionUserRow,
+} from './auth.server'
 import { getDb } from './db.server'
 import { getBaseUrl } from './email.server'
 
@@ -62,7 +70,7 @@ export function readCookieValue(cookieHeader: string | null, name: string): stri
 }
 
 type StatePayload = { state: string; verifier: string; nonce: string; next: string; exp: number }
-type PendingPayload = { sub: string; email: string; name: string; exp: number }
+type PendingPayload = { sub: string; email: string; name: string; picture: string; exp: number }
 
 export type GoogleAuthStart = { url: string; setCookies: string[] } | { error: 'not_configured' }
 
@@ -254,10 +262,17 @@ export async function handleGoogleCallback(input: {
 
   if (userId) {
     await db.query(
-      `UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()), updated_at = now() WHERE id = $1`,
+      `UPDATE users
+       SET email_verified_at = COALESCE(email_verified_at, now()),
+           avatar_url = CASE WHEN avatar_path IS NULL AND $2 <> '' THEN $2 ELSE avatar_url END,
+           updated_at = now()
+       WHERE id = $1`,
+      [userId, verification.identity.picture],
+    )
+    const user = await db.one<SessionUserRow>(
+      `SELECT id, email, username, role, grade, avatar_path, avatar_url FROM users WHERE id = $1`,
       [userId],
     )
-    const user = await db.one<SessionUser>(`SELECT id, email, role, grade FROM users WHERE id = $1`, [userId])
     if (!user) return { kind: 'error', code: 'token_verification_failed', setCookies: [clearState] }
     const token = await issueSessionToken(db, user.id)
     const next = statePayload.next && statePayload.next.startsWith('/') && !statePayload.next.startsWith('//')
@@ -268,7 +283,13 @@ export async function handleGoogleCallback(input: {
   }
 
   const pendingCookie = signOAuthPayload(
-    { sub, email, name: verification.identity.name, exp: Date.now() + PENDING_TTL_MS } satisfies PendingPayload,
+    {
+      sub,
+      email,
+      name: verification.identity.name,
+      picture: verification.identity.picture,
+      exp: Date.now() + PENDING_TTL_MS,
+    } satisfies PendingPayload,
     config.signingSecret,
   )
   return {
@@ -277,7 +298,7 @@ export async function handleGoogleCallback(input: {
   }
 }
 
-export type PendingGoogleSignUp = { email: string; name: string }
+export type PendingGoogleSignUp = { email: string; name: string; usernameSuggestion: string }
 
 function readPendingSignUp(): PendingPayload | null {
   const config = googleConfig()
@@ -291,7 +312,8 @@ function readPendingSignUp(): PendingPayload | null {
 export function getPendingGoogleSignUp(): PendingGoogleSignUp | null {
   const pending = readPendingSignUp()
   if (!pending) return null
-  return { email: pending.email, name: typeof pending.name === 'string' ? pending.name : '' }
+  const name = typeof pending.name === 'string' ? pending.name : ''
+  return { email: pending.email, name, usernameSuggestion: usernameSuggestion(name, pending.email) }
 }
 
 type CompleteGoogleInput = z.infer<typeof completeGoogleSignUpSchema>
@@ -308,21 +330,39 @@ export async function completeGoogleSignUp(input: CompleteGoogleInput): Promise<
 
   const db = await getDb()
   const email = pending.email.toLowerCase()
+  const username = normaliseUsername(input.username)
+  const picture = typeof pending.picture === 'string' ? pending.picture : ''
   const existing = await db.one<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email])
   let userId: string
   if (existing) {
     userId = existing.id
     await db.query(
-      `UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()), updated_at = now() WHERE id = $1`,
-      [userId],
+      `UPDATE users
+       SET email_verified_at = COALESCE(email_verified_at, now()),
+           avatar_url = CASE WHEN avatar_path IS NULL AND $2 <> '' THEN $2 ELSE avatar_url END,
+           updated_at = now()
+       WHERE id = $1`,
+      [userId, picture],
     )
   } else {
+    const taken = await db.one<{ id: string }>(`SELECT id FROM users WHERE lower(username) = $1`, [username])
+    if (taken) {
+      throw new AppError('USERNAME_TAKEN', 'That username is already taken. Try another one.')
+    }
     userId = randomUUID()
-    await db.query(
-      `INSERT INTO users (id, email, password_hash, role, grade, date_of_birth, email_verified_at)
-       VALUES ($1, $2, NULL, 'student', $3, $4, now())`,
-      [userId, email, input.grade, input.dateOfBirth],
-    )
+    try {
+      await db.query(
+        `INSERT INTO users (id, email, username, password_hash, role, grade, date_of_birth, email_verified_at, avatar_url)
+         VALUES ($1, $2, $3, NULL, 'student', $4, $5, now(), $6)`,
+        [userId, email, username, input.grade, input.dateOfBirth, picture || null],
+      )
+    } catch (error) {
+      const pgError = error as { code?: string; constraint?: string }
+      if (pgError.code === '23505' && (pgError.constraint ?? '').includes('username')) {
+        throw new AppError('USERNAME_TAKEN', 'That username is already taken. Try another one.')
+      }
+      throw error
+    }
   }
 
   await db.query(
@@ -332,12 +372,15 @@ export async function completeGoogleSignUp(input: CompleteGoogleInput): Promise<
     [pending.sub, userId, email],
   )
 
-  const user = await db.one<SessionUser>(`SELECT id, email, role, grade FROM users WHERE id = $1`, [userId])
+  const user = await db.one<SessionUserRow>(
+    `SELECT id, email, username, role, grade, avatar_path, avatar_url FROM users WHERE id = $1`,
+    [userId],
+  )
   if (!user) {
     throw new AppError('GOOGLE_SIGNUP_FAILED', 'We could not finish creating your account. Please try again.')
   }
 
   await createSession(db, user.id)
   deleteCookie(GOOGLE_PENDING_COOKIE, { path: '/', httpOnly: true, secure: true, sameSite: 'none' })
-  return user
+  return toSessionUser(user)
 }

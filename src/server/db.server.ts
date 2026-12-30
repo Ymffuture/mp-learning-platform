@@ -29,6 +29,9 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id text PRIMARY KEY,
   email text NOT NULL UNIQUE,
+  username text,
+  avatar_url text,
+  avatar_path text,
   password_hash text,
   role text NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'admin')),
   grade integer NOT NULL CHECK (grade IN (10, 11, 12)),
@@ -38,6 +41,19 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_path text;
+UPDATE users
+SET username = lower(regexp_replace(split_part(email, '@', 1), '[^a-zA-Z0-9_]', '', 'g'))
+WHERE username IS NULL
+  AND length(regexp_replace(split_part(email, '@', 1), '[^a-zA-Z0-9_]', '', 'g')) >= 3
+  AND NOT EXISTS (
+    SELECT 1 FROM users other
+    WHERE other.id <> users.id
+      AND lower(other.username) = lower(regexp_replace(split_part(users.email, '@', 1), '[^a-zA-Z0-9_]', '', 'g'))
+  );
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username)) WHERE username IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS oauth_accounts (
   provider text NOT NULL,
@@ -222,6 +238,11 @@ CREATE TABLE IF NOT EXISTS email_log (
 `
 
 const HOSTED_MIGRATIONS = `
+ALTER TABLE users ADD COLUMN IF NOT EXISTS username text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url text;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_path text;
+CREATE UNIQUE INDEX IF NOT EXISTS users_username_lower_idx ON users (lower(username)) WHERE username IS NOT NULL;
+
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS manual_method text;
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_reference text;
 ALTER TABLE payments ADD COLUMN IF NOT EXISTS payer_note text;
@@ -340,15 +361,16 @@ export async function getDb(): Promise<Db> {
       const db = wrapDriver(driver)
       const isLocal = driver.kind === 'local-postgres'
       // The hosted database schema is applied through Supabase, so only the embedded local engine bootstraps itself.
-      if (isLocal) await db.exec(SCHEMA)
-      await seedDatabase(db, { demoAccounts: isLocal && !process.env.VERCEL })
-      if (!isLocal) {
+      if (isLocal) {
+        await db.exec(SCHEMA)
+      } else {
         try {
           await db.exec(HOSTED_MIGRATIONS)
         } catch (error) {
-          console.error('[db] Could not ensure assignment_progress table:', error instanceof Error ? error.message : error)
+          console.error('[db] Could not ensure hosted schema updates:', error instanceof Error ? error.message : error)
         }
       }
+      await seedDatabase(db, { demoAccounts: isLocal && !process.env.VERCEL })
       return db
     })().catch((error) => {
       globalStore.__mpDbPromise = undefined

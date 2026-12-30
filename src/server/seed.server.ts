@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { Algorithm, hash } from '@node-rs/argon2'
 import type { Db } from './db.server'
 import { hashSeed } from '@/lib/domain'
+import { usernameFromEmail } from '@/lib/username'
 import type { Grade, SubjectSlug } from '@/lib/constants'
 import { LESSON_BLUEPRINTS, lessonToMarkdown, slugifyLesson } from './lesson-source'
 import { getQuestionBank } from './question-bank'
@@ -85,13 +86,21 @@ async function seedLessons(db: Db): Promise<Map<string, string>> {
 
 async function createUser(
   db: Db,
-  input: { id: string; email: string; password: string; role: 'student' | 'admin'; grade: Grade; dob: string },
+  input: {
+    id: string
+    email: string
+    username: string
+    password: string
+    role: 'student' | 'admin'
+    grade: Grade
+    dob: string
+  },
 ): Promise<void> {
   const passwordHash = await hashPassword(input.password)
   await db.query(
-    `INSERT INTO users (id, email, password_hash, role, grade, date_of_birth, email_verified_at)
-     VALUES ($1, $2, $3, $4, $5, $6, now()) ON CONFLICT (email) DO NOTHING`,
-    [input.id, input.email.toLowerCase(), passwordHash, input.role, input.grade, input.dob],
+    `INSERT INTO users (id, email, username, password_hash, role, grade, date_of_birth, email_verified_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, now()) ON CONFLICT (email) DO NOTHING`,
+    [input.id, input.email.toLowerCase(), input.username, passwordHash, input.role, input.grade, input.dob],
   )
 }
 
@@ -127,6 +136,7 @@ async function seedDemoAccounts(db: Db, lessonIds: Map<string, string>, seedDemo
       await createUser(db, {
         id: randomUUID(),
         email: adminEmail,
+        username: usernameFromEmail(adminEmail),
         password: adminPassword,
         role: 'admin',
         grade: 12,
@@ -143,6 +153,7 @@ async function seedDemoAccounts(db: Db, lessonIds: Map<string, string>, seedDemo
     await createUser(db, {
       id: 'usr_demo_student',
       email: demoEmail,
+      username: 'mp_student',
       password: 'MPstudent#2026',
       role: 'student',
       grade: 11,
@@ -154,6 +165,7 @@ async function seedDemoAccounts(db: Db, lessonIds: Map<string, string>, seedDemo
     await createUser(db, {
       id: 'usr_local_admin',
       email: 'admin@mpacademy.co.za',
+      username: 'mp_admin',
       password: 'MPadmin#2026',
       role: 'admin',
       grade: 12,

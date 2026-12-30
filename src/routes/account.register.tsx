@@ -10,6 +10,7 @@ import { CheckboxField, SelectField, TextField } from '@/components/ui/Field'
 import { Notice } from '@/components/ui/PageHeader'
 import { fieldError, zodFieldError } from '@/lib/form'
 import { emailSchema, passwordSchema, signUpSchema } from '@/lib/schemas'
+import { USERNAME_MAX_LENGTH, usernameSchema } from '@/lib/username'
 import { signUpFn } from '@/server/auth.functions'
 
 export const Route = createFileRoute('/account/register')({
@@ -25,6 +26,7 @@ export const Route = createFileRoute('/account/register')({
 type GradeValue = 10 | 11 | 12
 type RegisterValues = {
   email: string
+  username: string
   password: string
   grade: GradeValue
   dateOfBirth: string
@@ -42,6 +44,7 @@ function RegisterPage() {
   const form = useForm({
     defaultValues: {
       email: '',
+      username: '',
       password: '',
       grade: 10,
       dateOfBirth: '',
@@ -54,6 +57,7 @@ function RegisterPage() {
         const response = await signUp({
           data: {
             email: value.email,
+            username: value.username,
             password: value.password,
             grade: value.grade,
             dateOfBirth: value.dateOfBirth,
@@ -170,6 +174,30 @@ function RegisterPage() {
               onChange={(event) => field.handleChange(event.target.value)}
               error={field.state.meta.isTouched ? fieldError(field.state.meta.errors[0]) : undefined}
               hint="Use an address you check regularly — we send verification and application updates here."
+              required
+            />
+          )}
+        </form.Field>
+
+        <form.Field
+          name="username"
+          validators={{ onChange: ({ value }) => zodFieldError(usernameSchema.safeParse(value)) }}
+        >
+          {(field) => (
+            <TextField
+              id="register-username"
+              name={field.name}
+              label="Username"
+              placeholder="yourname"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={USERNAME_MAX_LENGTH}
+              value={field.state.value}
+              onBlur={field.handleBlur}
+              onChange={(event) => field.handleChange(event.target.value)}
+              error={field.state.meta.isTouched ? fieldError(field.state.meta.errors[0]) : undefined}
+              hint="3–20 characters using letters, numbers and underscores. Shown as @username."
               required
             />
           )}

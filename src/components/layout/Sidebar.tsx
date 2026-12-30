@@ -18,10 +18,12 @@ import {
   ShieldCheck,
   Sparkles,
   UserPlus,
+  UserRound,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useHydrated } from '@/lib/useHydrated'
 import { Wordmark } from '@/components/brand/MpLogo'
+import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { getSessionFn, signOutFn } from '@/server/auth.functions'
 import { cn } from '@/lib/utils'
@@ -155,6 +157,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   const accountChildren: NavChild[] = [
     { label: 'Dashboard', to: '/account/dashboard', icon: <LayoutDashboard className={iconClass} aria-hidden="true" /> },
+    { label: 'Profile', to: '/account/profile', icon: <UserRound className={iconClass} aria-hidden="true" /> },
   ]
 
   const helpGroup: NavGroup = {
@@ -256,6 +259,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   { label: 'Questions', to: '/admin/questions', icon: <ClipboardList className={iconClass} aria-hidden="true" /> },
                   { label: 'Applications', to: '/admin/applications', icon: <FileCheck2 className={iconClass} aria-hidden="true" /> },
                   { label: 'Payments', to: '/admin/payments', icon: <ReceiptText className={iconClass} aria-hidden="true" /> },
+                  { label: 'Profile', to: '/account/profile', icon: <UserRound className={iconClass} aria-hidden="true" /> },
                 ],
               }}
               pathname={pathname}
@@ -271,7 +275,15 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         {user ? (
           <div>
             <p className="eyebrow eyebrow-light">{isAdmin ? 'Signed in as admin' : 'Signed in as learner'}</p>
-            <p className="mt-1 truncate text-sm font-medium text-white" title={user.email}>{user.email}</p>
+            <div className="mt-3 flex items-center gap-3">
+              <Avatar user={user} size="md" className="ring-2 ring-gold/60 ring-offset-2 ring-offset-navy" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-white" title={user.username ? `@${user.username}` : user.email}>
+                  {user.username ? `@${user.username}` : user.email.split('@')[0]}
+                </p>
+                <p className="truncate text-xs text-white/55" title={user.email}>{user.email}</p>
+              </div>
+            </div>
             <Button
               variant="onDark"
               size="sm"
