@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { Check, CheckCircle2, Clock3, FileText, XCircle } from 'lucide-react'
+import { TimetablePanel } from '@/components/timetable/TimetablePanel'
 import { EmptyState, Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
 import { STATUS_LABELS, SUBJECT_BY_SLUG, formatZar, type ApplicationStatus } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
@@ -177,6 +178,12 @@ function ApplicationStatusPage() {
               ? 'Your payment has not been confirmed by the payment provider yet. If you have already paid, it will update as soon as the verified notification arrives.'
               : 'Your application cannot move into review until the programme fee has been paid and verified.'}
           </Notice>
+        </div>
+      )}
+
+      {status !== 'declined' && app.timetable && (
+        <div className="mt-6">
+          <TimetablePanel timetable={app.timetable} />
         </div>
       )}
 

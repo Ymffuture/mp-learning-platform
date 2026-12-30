@@ -1,10 +1,23 @@
 export const BRAND = {
   name: 'MP Academy',
   tagline: 'Mathematics · Physics · Life Sciences',
-  phone: '+27 (0)21 000 0000',
-  email: 'admissions@mpacademy.co.za',
-  address: 'Cape Town, South Africa',
+  phone: '074 400 4582',
+  phoneHref: 'tel:+27744004582',
+  whatsapp: 'https://wa.me/27744004582',
+  email: 'meritpathacademy@gmail.com',
+  address: 'Johannesburg, South Africa',
+  socials: {
+    tiktok: 'https://www.tiktok.com/@meritpathacademy',
+    whatsapp: 'https://wa.me/27744004582',
+    discord: 'https://discord.gg/meritpathacademy',
+  },
 } as const
+
+export const SOCIAL_LINKS = [
+  { key: 'tiktok', label: 'TikTok', handle: '@meritpathacademy', href: BRAND.socials.tiktok },
+  { key: 'whatsapp', label: 'WhatsApp', handle: '074 400 4582', href: BRAND.socials.whatsapp },
+  { key: 'discord', label: 'Discord', handle: 'Merit Path Academy community', href: BRAND.socials.discord },
+] as const
 
 export const GRADES = [10, 11, 12] as const
 export type Grade = (typeof GRADES)[number]

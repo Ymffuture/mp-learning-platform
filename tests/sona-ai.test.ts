@@ -90,8 +90,10 @@ describe('streamSonaReply', () => {
     expect(init.method).toBe('POST')
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer test-key')
     const body = JSON.parse(init.body as string)
-    expect(body.model).toBe('recursive/flint-v1.1:free')
+    expect(Array.isArray(body.models)).toBe(true)
+    expect(body.models).toContain('recursive/flint-v1.1:free')
     expect(body.stream).toBe(true)
+    expect(body.max_tokens).toBe(8192)
     expect(body.messages).toEqual([
       { role: 'system', content: 'You are Sona.' },
       { role: 'user', content: "Learner's question: How do I differentiate?" },

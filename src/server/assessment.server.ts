@@ -19,6 +19,9 @@ import {
   type RetakeDecision,
 } from '@/lib/domain'
 import { AppError } from '@/lib/errors'
+import { applicationDataSchema } from '@/lib/schemas'
+import { buildWeeklyTimetable, type WeeklyTimetable } from '@/lib/timetable'
+import { decryptString } from './crypto.server'
 import { getDb } from './db.server'
 import { requireStudent, type SessionUser } from './auth.server'
 
@@ -617,6 +620,7 @@ export type DashboardData = {
     applicationSubmitted: boolean
     paymentStatus: string | null
     amountCents: number | null
+    timetable: WeeklyTimetable | null
   }
 }
 
@@ -685,12 +689,21 @@ export async function getDashboardData(): Promise<DashboardData> {
   const completedCount = lessonRows.filter((row) => row.completed).length
   const nextLessons = lessonRows.filter((row) => !row.completed).slice(0, 3)
 
-  const application = await db.one<{ status: string }>(
-    `SELECT status FROM applications WHERE user_id = $1`, [user.id],
+  const application = await db.one<{ status: string; encrypted_data: string | null }>(
+    `SELECT status, encrypted_data FROM applications WHERE user_id = $1`, [user.id],
   )
   const payment = await db.one<{ status: string; amount_cents: number }>(
     `SELECT status, amount_cents FROM payments WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`, [user.id],
   )
+  let timetable: WeeklyTimetable | null = null
+  if (application && application.status !== 'draft' && application.encrypted_data) {
+    try {
+      const parsed = applicationDataSchema.safeParse(JSON.parse(decryptString(application.encrypted_data)))
+      if (parsed.success) timetable = buildWeeklyTimetable(parsed.data.subjectsChosen, parsed.data.currentGrade)
+    } catch (error) {
+      console.error('[dashboard] Could not decrypt application timetable:', error)
+    }
+  }
 
   return {
     user: { email: user.email, username: user.username, grade: user.grade },
@@ -723,6 +736,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       applicationSubmitted: Boolean(application && application.status !== 'draft'),
       paymentStatus: payment?.status ?? null,
       amountCents: payment?.amount_cents ?? null,
+      timetable,
     },
   }
 }

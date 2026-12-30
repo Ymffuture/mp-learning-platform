@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { MessageCircle, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MarkdownContent } from '@/components/MarkdownContent'
@@ -93,8 +93,11 @@ function formatElapsed(totalSeconds: number) {
   return minutes > 0 ? `${minutes}:${String(seconds).padStart(2, '0')}` : `${seconds}s`
 }
 
+const ORBIT_PATH = 'M3,18 A15,10.5 0 1,1 33,18 A15,10.5 0 1,1 3,18'
+
 function SonaThinkingIndicator() {
   const [seconds, setSeconds] = useState(0)
+  const reduceMotion = useReducedMotion()
 
   useEffect(() => {
     const startedAt = Date.now()
@@ -112,20 +115,50 @@ function SonaThinkingIndicator() {
       transition={{ duration: 0.2, ease: EASE_ROUTE }}
     >
       <div
-        className="flex items-center gap-2.5 border border-line bg-white px-3.5 py-3"
+        className="flex items-center gap-3 border border-line bg-white px-3.5 py-3"
         role="status"
         aria-label="Sona is thinking"
       >
-        <span className="flex items-center gap-1.5" aria-hidden="true">
-          <span className="h-1.5 w-1.5 animate-pulse bg-teal" />
-          <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:150ms]" />
-          <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:300ms]" />
+        <span className="relative flex h-10 w-10 flex-none items-center justify-center" aria-hidden="true">
+          <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full" fill="none">
+            <ellipse cx="18" cy="18" rx="15" ry="10.5" className="stroke-line" strokeWidth="1" strokeDasharray="2 3" />
+            <ellipse cx="18" cy="18" rx="10" ry="6.5" className="stroke-gold/40" strokeWidth="0.75" />
+            <circle cx="18" cy="18" r="4.5" className="fill-teal/15" />
+            {reduceMotion ? (
+              <>
+                <circle cx="33" cy="18" r="2.6" className="fill-teal-deep" />
+                <circle cx="3" cy="18" r="2" className="fill-gold" />
+              </>
+            ) : (
+              <>
+                <circle r="2.6" className="fill-teal-deep">
+                  <animateMotion dur="2.6s" repeatCount="indefinite" path={ORBIT_PATH} />
+                </circle>
+                <circle r="2" className="fill-gold">
+                  <animateMotion
+                    dur="3.8s"
+                    repeatCount="indefinite"
+                    path={ORBIT_PATH}
+                    keyPoints="1;0"
+                    keyTimes="0;1"
+                    calcMode="linear"
+                  />
+                </circle>
+              </>
+            )}
+          </svg>
+          <Sparkles size={11} className="relative text-teal-deep" aria-hidden="true" />
         </span>
-        <span className="text-[0.7rem] font-medium text-[#63798b]" aria-hidden="true">
-          Sona is thinking…
+        <span className="min-w-0" aria-hidden="true">
+          <span className="block text-[0.72rem] font-semibold leading-snug text-navy">
+            Sona is building a full explanation…
+          </span>
+          <span className="mt-0.5 block text-[0.66rem] leading-snug text-[#63798b]">
+            Concept, method, worked example and a check question
+          </span>
         </span>
         <span
-          className="min-w-[2.2rem] text-right text-[0.7rem] font-semibold tabular-nums text-teal-deep"
+          className="ml-1 min-w-[2.2rem] flex-none text-right text-[0.7rem] font-semibold tabular-nums text-teal-deep"
           aria-hidden="true"
         >
           {formatElapsed(seconds)}

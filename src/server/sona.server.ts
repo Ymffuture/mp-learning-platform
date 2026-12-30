@@ -3,7 +3,7 @@ import { AppError } from '@/lib/errors'
 import { requireUser } from './auth.server'
 import { getDb } from './db.server'
 
-const RATE_LIMIT = 10
+const RATE_LIMIT = 15
 const WINDOW_MS = 5 * 60 * 1000
 
 export type SonaPreparation =
@@ -122,6 +122,8 @@ function localCoach(message: string, subject: string, topic?: string, grade?: nu
       matched.idea,
       `A useful method${gradeLine}:`,
       ...matched.steps.map((step, index) => `${index + 1}. ${step}`),
+      `Why it works: every step above turns the question into the key relationship one move at a time, so you can show your reasoning and still earn method marks if a number slips.`,
+      `Common mistake: jumping straight to substitution before writing the formula or definition. Write it first, then substitute carefully and check the units or key terms in your answer.`,
       `Try this next: ${matched.check}`,
     ].join('\n\n')
   }
@@ -133,6 +135,8 @@ function localCoach(message: string, subject: string, topic?: string, grade?: nu
     `2. Name the relationship that links them. Write the formula or definition first, before substituting any numbers or facts.`,
     `3. Work one step at a time and keep units or key terms visible.`,
     `4. Check your answer against the question: Is it the right size? Does it have the right unit, sign or biological term?`,
+    `Why it works: examiners give method marks for clear reasoning. Showing the rule you used and each substitution makes it easier to spot a small slip and fix it without losing the whole question.`,
+    `Common mistake: trying to do too many steps in your head. Put each line on paper and label what changed.`,
     `Your question: “${message.trim().slice(0, 180)}”`,
     `Tell me the step you get stuck on — or try this check: can you explain the key idea in one sentence without looking at your notes?`,
   ].join('\n\n')
@@ -177,7 +181,7 @@ export async function prepareSona(input: {
   // The configured model reasons before replying and a longer brief adds tens of seconds
   // of wait, so keep this prompt concise. Live assessments never reach the AI: the active
   // attempt check above already answers with Sona paused.
-  const systemPrompt = `You are Sona, MP Academy's patient study coach for Grade ${grade} ${subjectLabel}${topicLine} (South African CAPS). Explain the idea first, then the method as a numbered list, then ask one short check question. Reply in clear South African English, under 220 words, using clean Markdown: short paragraphs, **bold** key terms, numbered steps, bullets, and a small table only when comparing. Write maths as LaTeX: $...$ inline, and display equations on their own lines with $$ before and after. Never use raw HTML or images. Never invent facts; if unsure, say what to check with your teacher.`
+  const systemPrompt = `You are Sona, MP Academy's patient study coach for Grade ${grade} ${subjectLabel}${topicLine} (South African CAPS). Give a full, exam-ready explanation of roughly 300 to 500 words. Always structure your reply in this order: (1) a short friendly answer in one or two sentences; (2) the concept explained clearly in short paragraphs with **bold** key terms; (3) a numbered step-by-step method; (4) a fully worked example showing every step; (5) one common mistake and how to avoid it; (6) a short "Check yourself" question. Reply in clear South African English, using clean Markdown: short paragraphs, **bold** key terms, numbered steps, bullets, and a small table only when comparing. Write maths as LaTeX: $...$ inline, and display equations on their own lines with $$ before and after. Never use raw HTML or images. Never invent facts; if unsure, say what to check with your teacher.`
 
   return {
     locked: false,

@@ -14,6 +14,7 @@ import {
   Trophy,
 } from 'lucide-react'
 import { SubjectCodeTile } from '@/components/SubjectGlyph'
+import { TimetablePanel } from '@/components/timetable/TimetablePanel'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
 import { ASSESSMENT_RULES, STATUS_LABELS, SUBJECTS, SUBJECT_BY_SLUG, formatZar, type ApplicationStatus } from '@/lib/constants'
 import { formatDate, formatDateTime } from '@/lib/format'
@@ -370,6 +371,10 @@ function DashboardPage() {
             </div>
           </section>
 
+          {data.enrolment.timetable && applicationStatus !== 'declined' && (
+            <TimetablePanel timetable={data.enrolment.timetable} compact />
+          )}
+
           <section className="panel" aria-labelledby="enrolment-heading">
             <div className="border-b border-line p-5">
               <p className="eyebrow">Enrolment</p>
@@ -435,7 +440,7 @@ function DashboardPage() {
               </p>
               <h2 className="mt-2 text-xl font-semibold text-white">Stuck on a concept?</h2>
               <p className="mt-2.5 text-sm leading-relaxed text-white/66">
-                Ask Sona to explain a topic step by step, in your grade’s language. Sona pauses automatically while any assessment is open.
+                Ask Sona for a full explanation: the concept, a step-by-step method, a worked example and a check question. Sona pauses automatically while any assessment is open.
               </p>
               <button
                 type="button"

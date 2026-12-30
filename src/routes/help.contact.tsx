@@ -1,7 +1,13 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { Clock3, FileText, Mail, MapPin, MessageCircle } from 'lucide-react'
+import { Clock3, FileText, Gamepad2, Mail, MapPin, MessageCircle, Music2, Phone } from 'lucide-react'
 import { PageHeader, PageShell } from '@/components/ui/PageHeader'
-import { BRAND } from '@/lib/constants'
+import { BRAND, SOCIAL_LINKS } from '@/lib/constants'
+
+const SOCIAL_ICONS = {
+  tiktok: Music2,
+  whatsapp: MessageCircle,
+  discord: Gamepad2,
+} as const
 
 export const Route = createFileRoute('/help/contact')({
   head: () => ({
@@ -36,8 +42,16 @@ function ContactPage() {
                 <span className="flex items-center gap-2"><Mail size={17} aria-hidden="true" /> {BRAND.email}</span>
                 <span className="btn-chevron" aria-hidden="true">→</span>
               </a>
+              <a href={BRAND.phoneHref} className="btn btn-secondary btn-lg">
+                <span className="flex items-center gap-2"><Phone size={17} aria-hidden="true" /> {BRAND.phone}</span>
+                <span className="btn-chevron" aria-hidden="true">→</span>
+              </a>
+              <a href={BRAND.whatsapp} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-lg">
+                <span className="flex items-center gap-2"><MessageCircle size={17} aria-hidden="true" /> WhatsApp us</span>
+                <span className="btn-chevron" aria-hidden="true">→</span>
+              </a>
               <Link to="/help/faq" className="btn btn-secondary btn-lg">
-                <span className="flex items-center gap-2"><MessageCircle size={17} aria-hidden="true" /> Read the FAQs first</span>
+                <span className="flex items-center gap-2"><FileText size={17} aria-hidden="true" /> Read the FAQs first</span>
                 <span className="btn-chevron" aria-hidden="true">→</span>
               </Link>
             </div>
@@ -54,7 +68,7 @@ function ContactPage() {
                 <MapPin size={18} className="mt-0.5 flex-none text-teal-deep" aria-hidden="true" />
                 <div>
                   <p className="font-display text-sm font-semibold text-navy">Location</p>
-                  <p className="mt-1 text-sm leading-relaxed text-[#52697c]">{BRAND.address}. Visits are by appointment only.</p>
+                  <p className="mt-1 text-sm leading-relaxed text-[#52697c]">{BRAND.address}. Call or WhatsApp {BRAND.phone}; visits are by appointment only.</p>
                 </div>
               </div>
               <div className="flex items-start gap-3">
@@ -98,6 +112,38 @@ function ContactPage() {
               <span>Read the Privacy Notice</span>
               <span className="btn-chevron" aria-hidden="true">→</span>
             </Link>
+          </div>
+
+          <div className="panel p-6">
+            <p className="eyebrow">Follow MP Academy</p>
+            <h2 className="mt-2 text-lg font-semibold">Study tips on social media.</h2>
+            <p className="mt-2 text-sm leading-relaxed text-[#52697c]">
+              Join our community for quick revision clips, timetable reminders and study support.
+            </p>
+            <ul className="mt-4 space-y-2">
+              {SOCIAL_LINKS.map((social) => {
+                const Icon = SOCIAL_ICONS[social.key]
+                return (
+                  <li key={social.key}>
+                    <a
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-3 border border-line bg-white px-3 py-2.5 text-sm transition-colors hover:border-teal hover:bg-[#f4faf9]"
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Icon size={16} className="flex-none text-teal-deep" aria-hidden="true" />
+                        <span className="min-w-0">
+                          <span className="block font-display font-semibold text-navy">{social.label}</span>
+                          <span className="block truncate text-xs text-[#62788a]">{social.handle}</span>
+                        </span>
+                      </span>
+                      <span className="flex-none text-xs font-semibold text-teal-deep">Open →</span>
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
           </div>
 
           <div className="panel p-6">

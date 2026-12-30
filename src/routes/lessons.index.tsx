@@ -45,7 +45,7 @@ function LessonsPage() {
       <PageHeader
         eyebrow={`Lesson library · Grade ${grade}`}
         title="Learn it once. Understand it properly."
-        description="Short, focused notes written for your grade. Read a lesson, check your understanding, mark it complete, then download the revision notes to keep offline."
+        description="Short, focused notes written for your grade, each with three useful videos. Read a lesson, watch the videos, check your understanding, mark it complete, then download the revision notes to keep offline."
       />
 
       <div className="mt-8 border border-line bg-white p-5 sm:p-6">

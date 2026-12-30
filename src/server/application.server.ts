@@ -8,6 +8,7 @@ import {
 } from '@/lib/domain'
 import { AppError } from '@/lib/errors'
 import { applicationDataSchema, type ApplicationData } from '@/lib/schemas'
+import { buildWeeklyTimetable, timetableSummaryLines, type WeeklyTimetable } from '@/lib/timetable'
 import { requireAdmin, requireStudent } from './auth.server'
 import { decryptString, encryptString } from './crypto.server'
 import { getDb, type Db } from './db.server'
@@ -260,14 +261,23 @@ export async function submitApplication(input: ApplicationData): Promise<{ appli
     [applicationId, user.id, ...uploads.map((upload) => upload.id)],
   )
 
+  const timetable = buildWeeklyTimetable(data.subjectsChosen, data.currentGrade)
+  const timetableText = timetableSummaryLines(timetable).join('\n')
+  const timetableHtml = timetable.sessions
+    .map(
+      (session) =>
+        `<li><strong>${session.day} ${session.startTime}–${session.endTime}</strong> (${session.durationMinutes} minutes) — ${session.subjectLabel}: ${session.focus}</li>`,
+    )
+    .join('')
+
   await sendEmail({
     db,
     userId: user.id,
     to: data.email,
     kind: 'application_submitted',
-    subject: 'Your MP Academy application has been submitted',
-    text: `We received your application for ${data.subjectsChosen.map((s) => s.replace('-', ' ')).join(' and ')}. Reference: MPA-${applicationId.slice(0, 8).toUpperCase()}. Your application will be reviewed once your payment has been verified. Track progress under Application Status.`,
-    html: `<p>We received your application for <strong>${data.subjectsChosen.map((s) => s.replace('-', ' ')).join(' and ')}</strong>.</p><p>Reference: <strong>MPA-${applicationId.slice(0, 8).toUpperCase()}</strong></p><p>Your application will be reviewed once your payment has been verified. You can track progress under Application Status.</p>`,
+    subject: 'Your MP Academy application has been submitted — your weekly timetable is inside',
+    text: `We received your application for ${data.subjectsChosen.map((s) => s.replace('-', ' ')).join(' and ')}. Reference: MPA-${applicationId.slice(0, 8).toUpperCase()}.\n\nYour weekly timetable — three sessions a week, 1 to 1.5 hours each (South African time):\n${timetableText}\n\nYour application will be reviewed once your payment has been verified. Track progress under Application Status.`,
+    html: `<p>We received your application for <strong>${data.subjectsChosen.map((s) => s.replace('-', ' ')).join(' and ')}</strong>.</p><p>Reference: <strong>MPA-${applicationId.slice(0, 8).toUpperCase()}</strong></p><p><strong>Your weekly timetable</strong> — three sessions a week, 1 to 1.5 hours each (South African time):</p><ul>${timetableHtml}</ul><p>Your application will be reviewed once your payment has been verified. You can track progress under Application Status.</p>`,
   }).catch((error) => console.error('[application] Confirmation email failed:', error))
 
   return { applicationId, reference: `MPA-${applicationId.slice(0, 8).toUpperCase()}` }
@@ -292,6 +302,7 @@ export type ApplicationTracking = {
     province: string
   }
   subjectsChosen?: SubjectSlug[]
+  timetable?: WeeklyTimetable
   academicYear?: number
   amountDueCents?: number
   payment?: { status: string; amountCents: number; paidAt: string | null; createdAt: string | null } | null
@@ -343,6 +354,7 @@ export async function getApplicationStatus(): Promise<ApplicationTracking> {
         }
       : undefined,
     subjectsChosen: data?.subjectsChosen,
+    timetable: data ? buildWeeklyTimetable(data.subjectsChosen, data.currentGrade) : undefined,
     academicYear: data?.academicYear,
     amountDueCents,
     payment: payment

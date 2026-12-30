@@ -1,11 +1,17 @@
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions'
-const OPENROUTER_MODEL = 'recursive/flint-v1.1:free'
+// OpenRouter tries each model in order and falls through when a free provider is busy or rate-limited.
+const OPENROUTER_MODELS = [
+  'particle-ai/particle-1:free',
+  'nvidia/nemotron-3.5-lightning:free',
+  'recursive/flint-v1.1:free',
+]
 const APP_TITLE = 'MP Academy Sona'
-// The configured model reasons before it answers and can go quiet for tens of seconds.
-// If no bytes arrive for this long, the stream is dropped and Sona answers with the built-in coach
-// instead of leaving the learner waiting.
-const IDLE_TIMEOUT_MS = 90_000
-const MAX_OUTPUT_TOKENS = 4096
+// A busy free provider can think for a long time before it sends visible text. Once this deadline
+// passes without reply text, the stream is dropped and Sona answers with the built-in coach
+// instead of leaving the learner watching the orbit loader.
+const FIRST_CONTENT_TIMEOUT_MS = 60_000
+const IDLE_TIMEOUT_MS = 45_000
+const MAX_OUTPUT_TOKENS = 8192
 const TEMPERATURE = 0.35
 
 export type SonaAiChunk = { type: 'reasoning'; text: string } | { type: 'text'; text: string }
@@ -64,16 +70,23 @@ export async function* streamSonaReply(
 
   const upstream = new AbortController()
   let idleTimer: ReturnType<typeof setTimeout> | undefined
+  let firstContentTimer: ReturnType<typeof setTimeout> | undefined
+  let timedOut = false
+  let sawReplyText = false
+  const abortForTimeout = () => {
+    timedOut = true
+    upstream.abort()
+  }
   const armIdleTimeout = () => {
     clearTimeout(idleTimer)
-    idleTimer = setTimeout(() => upstream.abort(), IDLE_TIMEOUT_MS)
+    idleTimer = setTimeout(abortForTimeout, IDLE_TIMEOUT_MS)
   }
   const abortFromCaller = () => upstream.abort()
   if (signal?.aborted) upstream.abort()
   else signal?.addEventListener('abort', abortFromCaller, { once: true })
 
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
-  armIdleTimeout()
+  firstContentTimer = setTimeout(abortForTimeout, FIRST_CONTENT_TIMEOUT_MS)
   try {
     const response = await fetch(OPENROUTER_ENDPOINT, {
       method: 'POST',
@@ -84,7 +97,7 @@ export async function* streamSonaReply(
         'X-Title': APP_TITLE,
       },
       body: JSON.stringify({
-        model: OPENROUTER_MODEL,
+        models: OPENROUTER_MODELS,
         messages: [
           { role: 'system', content: system },
           { role: 'user', content: question },
@@ -108,12 +121,18 @@ export async function* streamSonaReply(
     reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
-    armIdleTimeout()
+
+    const markProgress = (event: OpenRouterStreamEvent) => {
+      if (event.type === 'text' && !sawReplyText) {
+        sawReplyText = true
+        clearTimeout(firstContentTimer)
+      }
+      if (sawReplyText) armIdleTimeout()
+    }
 
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
-      armIdleTimeout()
       buffer += decoder.decode(value, { stream: true })
 
       let lineEnd = buffer.indexOf('\n')
@@ -126,15 +145,21 @@ export async function* streamSonaReply(
           console.error(`[sona] OpenRouter stream error; finishing reply: ${event.message}`)
           return
         }
-        if (event) yield event
+        if (event) {
+          markProgress(event)
+          yield event
+        }
         lineEnd = buffer.indexOf('\n')
       }
     }
 
     const tail = readSseLine(buffer.trim())
-    if (tail && (tail.type === 'text' || tail.type === 'reasoning')) yield tail
+    if (tail && (tail.type === 'text' || tail.type === 'reasoning')) {
+      markProgress(tail)
+      yield tail
+    }
   } catch (error) {
-    if (!signal?.aborted) {
+    if (!signal?.aborted && !timedOut) {
       console.error(
         '[sona] OpenRouter stream failed; using built-in coach:',
         error instanceof Error ? error.message : error,
@@ -142,6 +167,7 @@ export async function* streamSonaReply(
     }
   } finally {
     clearTimeout(idleTimer)
+    clearTimeout(firstContentTimer)
     signal?.removeEventListener('abort', abortFromCaller)
     // Release the upstream connection when the caller stops reading early.
     if (reader) await reader.cancel().catch(() => {})

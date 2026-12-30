@@ -1,13 +1,15 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
-import { ArrowLeft, BookOpen, CheckCircle2, Clock, Download, MessageCircle, NotebookPen } from 'lucide-react'
+import { ArrowLeft, BookOpen, CheckCircle2, Clapperboard, Clock, Download, MessageCircle, NotebookPen } from 'lucide-react'
+import { LessonVideos } from '@/components/lessons/LessonVideos'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import { SubjectCodeTile } from '@/components/SubjectGlyph'
 import { Button } from '@/components/ui/Button'
 import { Notice } from '@/components/ui/PageHeader'
 import { useToast } from '@/components/ui/Toast'
 import { SUBJECT_BY_SLUG, type SubjectSlug } from '@/lib/constants'
+import { getLessonVideos } from '@/lib/lesson-videos'
 import { formatDate } from '@/lib/format'
 import { requireStudentRoute } from '@/lib/guards'
 import { getLessonFn, setLessonCompleteFn } from '@/server/lesson.functions'
@@ -96,6 +98,7 @@ function LessonPage() {
   }
 
   const subjectName = SUBJECT_BY_SLUG[lesson.subject as SubjectSlug]?.name ?? lesson.subject
+  const videoCount = getLessonVideos(lesson.subject, lesson.topic).length
 
   return (
     <div className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8 sm:py-12 lg:px-10">
@@ -123,6 +126,9 @@ function LessonPage() {
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-mist pt-4 text-xs font-medium text-[#62788a]">
               <span className="flex items-center gap-1.5"><Clock size={14} aria-hidden="true" /> {lesson.estimatedMinutes} min read</span>
               <span className="flex items-center gap-1.5"><BookOpen size={14} aria-hidden="true" /> Lesson notes</span>
+              {videoCount > 0 && (
+                <span className="flex items-center gap-1.5"><Clapperboard size={14} aria-hidden="true" /> {videoCount} videos</span>
+              )}
               {lesson.completedAt && <span>Completed {formatDate(lesson.completedAt)}</span>}
             </div>
           </header>
@@ -130,6 +136,8 @@ function LessonPage() {
           <article className="panel mt-5 p-6 sm:p-8 lg:p-10">
             <MarkdownContent content={lesson.content} />
           </article>
+
+          <LessonVideos subject={lesson.subject} topic={lesson.topic} />
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-8 lg:self-start">
