@@ -475,14 +475,6 @@
     border-top: 1px solid var(--color-line);
     margin: 1.5rem 0;
   }
-  .markdown-body .katex {
-    font-size: 1.05em;
-  }
-  .markdown-body .katex-display {
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 0.25rem 0;
-  }
 
   .table-clean {
     width: 100%;
@@ -653,6 +645,21 @@
 
 .sona-panel {
   animation: rise-in 0.24s ease both;
+}
+
+/* KaTeX ships unlayered CSS, so these overrides live outside @layer to win the cascade. */
+.markdown-body .katex {
+  font-size: 1.05em;
+}
+.markdown-body .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+@media (max-width: 480px) {
+  .markdown-body .katex-display .katex {
+    font-size: 0.8em;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

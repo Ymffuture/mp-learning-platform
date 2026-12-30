@@ -1,4 +1,5 @@
 import type { Grade, SubjectSlug } from '@/lib/constants'
+import { LESSON_FORMULAS } from './lesson-formulas'
 
 type Blueprint = {
   subject: SubjectSlug
@@ -584,7 +585,11 @@ export const LESSON_BLUEPRINTS: Blueprint[] = [
 
 export function lessonToMarkdown(blueprint: Blueprint): string {
   const ideas = blueprint.ideas.map(([term, text]) => `- **${term}** — ${text}`).join('\n')
-  return `# ${blueprint.title}\n\n## Why this matters\n${blueprint.intro}\n\n## Core ideas\n${ideas}\n\n## Worked example\n${blueprint.example}\n\n## Check yourself\n${blueprint.practice}\n\n## Common mistakes\n${blueprint.pitfalls}\n`
+  const formulas = LESSON_FORMULAS[slugifyLesson(blueprint)] ?? []
+  const formulaSection = formulas.length
+    ? `\n\n## Key formulas\n${formulas.map(([label, latex]) => `\n**${label}**\n\n$$\n${latex}\n$$`).join('\n')}`
+    : ''
+  return `# ${blueprint.title}\n\n## Why this matters\n${blueprint.intro}\n\n## Core ideas\n${ideas}${formulaSection}\n\n## Worked example\n${blueprint.example}\n\n## Check yourself\n${blueprint.practice}\n\n## Common mistakes\n${blueprint.pitfalls}\n`
 }
 
 export function slugifyLesson(blueprint: Blueprint): string {
