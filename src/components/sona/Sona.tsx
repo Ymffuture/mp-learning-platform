@@ -60,6 +60,49 @@ const WELCOME: ChatMessage = {
     'Hi, I’m Sona, your MP Academy study coach. I can help you understand a concept, choose a method, or work through a tricky step in Mathematics, Physics or Life Sciences. What are you working on?',
 }
 
+function formatElapsed(totalSeconds: number) {
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return minutes > 0 ? `${minutes}:${String(seconds).padStart(2, '0')}` : `${seconds}s`
+}
+
+function SonaThinkingIndicator() {
+  const [seconds, setSeconds] = useState(0)
+
+  useEffect(() => {
+    const startedAt = Date.now()
+    const timer = window.setInterval(() => {
+      setSeconds(Math.floor((Date.now() - startedAt) / 1000))
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  return (
+    <div className="flex justify-start">
+      <div
+        className="flex items-center gap-2.5 border border-line bg-white px-3.5 py-3"
+        role="status"
+        aria-label="Sona is thinking"
+      >
+        <span className="flex items-center gap-1.5" aria-hidden="true">
+          <span className="h-1.5 w-1.5 animate-pulse bg-teal" />
+          <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:150ms]" />
+          <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:300ms]" />
+        </span>
+        <span className="text-[0.7rem] font-medium text-[#63798b]" aria-hidden="true">
+          Sona is thinking…
+        </span>
+        <span
+          className="min-w-[2.2rem] text-right text-[0.7rem] font-semibold tabular-nums text-teal-deep"
+          aria-hidden="true"
+        >
+          {formatElapsed(seconds)}
+        </span>
+      </div>
+    </div>
+  )
+}
+
 function Sona() {
   const fetchSession = useServerFn(getSessionFn)
   const { data: user } = useQuery({ queryKey: ['session'], queryFn: () => fetchSession(), staleTime: 0 })
@@ -294,24 +337,7 @@ function Sona() {
                 </div>
               )}
 
-              {pending && !streamingId && (
-                <div className="flex justify-start">
-                  <div
-                    className="flex items-center gap-2.5 border border-line bg-white px-3.5 py-3"
-                    role="status"
-                    aria-label="Sona is thinking"
-                  >
-                    <span className="flex items-center gap-1.5" aria-hidden="true">
-                      <span className="h-1.5 w-1.5 animate-pulse bg-teal" />
-                      <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:150ms]" />
-                      <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:300ms]" />
-                    </span>
-                    <span className="text-[0.7rem] font-medium text-[#63798b]" aria-hidden="true">
-                      Sona is thinking…
-                    </span>
-                  </div>
-                </div>
-              )}
+              {pending && !streamingId && <SonaThinkingIndicator />}
             </div>
 
             {error && (
