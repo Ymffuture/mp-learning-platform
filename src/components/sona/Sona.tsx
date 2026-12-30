@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
+import { AnimatePresence, motion } from 'framer-motion'
 import { MessageCircle, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import { Button } from '@/components/ui/Button'
 import { SUBJECT_SLUGS, type SubjectSlug } from '@/lib/constants'
+import { EASE_ROUTE } from '@/lib/motion'
 import { useHydrated } from '@/lib/useHydrated'
 import { cn } from '@/lib/utils'
 import { getSessionFn } from '@/server/auth.functions'
@@ -103,7 +105,12 @@ function SonaThinkingIndicator() {
   }, [])
 
   return (
-    <div className="flex justify-start">
+    <motion.div
+      className="flex justify-start"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, ease: EASE_ROUTE }}
+    >
       <div
         className="flex items-center gap-2.5 border border-line bg-white px-3.5 py-3"
         role="status"
@@ -124,7 +131,7 @@ function SonaThinkingIndicator() {
           {formatElapsed(seconds)}
         </span>
       </div>
-    </div>
+    </motion.div>
   )
 }
 
@@ -307,29 +314,44 @@ function Sona() {
 
   return (
     <>
-      {!open && (
-        <button
-          ref={launcherRef}
-          type="button"
-          onClick={openPanel}
-          className="btn btn-primary fixed bottom-5 right-5 z-40 shadow-[0_16px_40px_-16px_rgba(13,35,64,0.65)] sm:bottom-6 sm:right-6"
-          aria-haspopup="dialog"
-          aria-expanded={open}
-        >
-          <Sparkles size={16} className="flex-none text-gold" aria-hidden="true" />
-          <span>Sona · Study coach</span>
-          <span className="btn-chevron" aria-hidden="true">→</span>
-        </button>
-      )}
+      <AnimatePresence>
+        {!open && (
+          <motion.button
+            key="sona-launcher"
+            ref={launcherRef}
+            type="button"
+            onClick={openPanel}
+            initial={{ opacity: 0, y: 12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+            transition={{ duration: 0.24, ease: EASE_ROUTE }}
+            className="btn btn-primary fixed bottom-5 right-5 z-40 shadow-[0_16px_40px_-16px_rgba(13,35,64,0.65)] sm:bottom-6 sm:right-6"
+            aria-haspopup="dialog"
+            aria-expanded={open}
+          >
+            <Sparkles size={16} className="flex-none text-gold" aria-hidden="true" />
+            <span>Sona · Study coach</span>
+            <span className="btn-chevron" aria-hidden="true">→</span>
+          </motion.button>
+        )}
+      </AnimatePresence>
 
-      {open && (
-        <div className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[398px]">
+      <AnimatePresence>
+        {open && (
+        <motion.div
+          key="sona-panel-wrap"
+          className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[398px]"
+          initial={{ opacity: 0, y: 24, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 18, scale: 0.98 }}
+          transition={{ duration: 0.28, ease: EASE_ROUTE }}
+        >
           <section
             id="sona-panel"
             role="dialog"
             aria-modal="false"
             aria-labelledby="sona-title"
-            className="sona-panel flex h-[min(620px,78dvh)] flex-col overflow-hidden border border-line border-t-4 border-t-gold bg-white shadow-[0_30px_70px_-24px_rgba(8,26,48,0.7)]"
+            className="flex h-[min(620px,78dvh)] flex-col overflow-hidden border border-line border-t-4 border-t-gold bg-white shadow-[0_30px_70px_-24px_rgba(8,26,48,0.7)]"
           >
             <header className="flex items-center justify-between gap-3 bg-navy px-4 py-3.5 text-white">
               <div className="flex min-w-0 items-center gap-3">
@@ -384,7 +406,13 @@ function Sona() {
                 const streaming = pending && message.id === streamingId
                 const isAiReply = message.role === 'assistant' && message.mode === 'ai'
                 return (
-                  <div key={message.id} className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                  <motion.div
+                    key={message.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.22, ease: EASE_ROUTE }}
+                    className={message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}
+                  >
                     <div
                       className={
                         message.role === 'user'
@@ -437,7 +465,7 @@ function Sona() {
                         <p className="whitespace-pre-wrap break-words">{message.content}</p>
                       )}
                     </div>
-                  </div>
+                  </motion.div>
                 )
               })}
 
@@ -520,8 +548,9 @@ function Sona() {
               </p>
             </form>
           </section>
-        </div>
-      )}
+        </motion.div>
+        )}
+      </AnimatePresence>
     </>
   )
 }

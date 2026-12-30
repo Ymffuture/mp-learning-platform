@@ -536,17 +536,6 @@
   }
 }
 
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes draw-path {
   from {
     stroke-dashoffset: var(--path-length, 1200);
@@ -601,23 +590,6 @@
   }
 }
 
-.reveal {
-  animation: rise-in 0.65s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-
-.reveal-1 {
-  animation-delay: 70ms;
-}
-.reveal-2 {
-  animation-delay: 140ms;
-}
-.reveal-3 {
-  animation-delay: 210ms;
-}
-.reveal-4 {
-  animation-delay: 280ms;
-}
-
 .trail-path {
   stroke-dasharray: var(--path-length, 1200);
   animation: draw-path 2.2s cubic-bezier(0.33, 1, 0.68, 1) 0.15s both;
@@ -653,10 +625,6 @@
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-}
-
-.sona-panel {
-  animation: rise-in 0.24s ease both;
 }
 
 .sona-markdown {
@@ -834,21 +802,6 @@
   letter-spacing: inherit;
   line-height: inherit;
   color: inherit;
-}
-
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.toast-item {
-  animation: toast-in 0.22s ease both;
 }
 
 @media (prefers-reduced-motion: reduce) {

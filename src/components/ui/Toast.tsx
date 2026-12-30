@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react'
 import {
   createContext,
@@ -9,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { EASE_ROUTE } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 export type ToastTone = 'success' | 'error' | 'warning' | 'info'
@@ -102,14 +104,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-label="Notifications"
         className="pointer-events-none fixed inset-x-4 top-4 z-[80] flex flex-col items-stretch gap-2.5 sm:inset-x-auto sm:bottom-6 sm:left-1/2 sm:top-auto sm:w-[380px] sm:-translate-x-1/2"
       >
+        <AnimatePresence initial={false}>
         {items.map((item) => {
           const tone = TONES[item.tone]
           return (
-            <div
+            <motion.div
               key={item.id}
               role={item.tone === 'error' ? 'alert' : 'status'}
+              initial={{ opacity: 0, y: 14, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: EASE_ROUTE }}
               className={cn(
-                'toast-item pointer-events-auto flex items-start gap-3 border border-l-4 border-line bg-white p-3.5 shadow-[0_18px_40px_-18px_rgba(8,26,48,0.55)]',
+                'pointer-events-auto flex items-start gap-3 border border-l-4 border-line bg-white p-3.5 shadow-[0_18px_40px_-18px_rgba(8,26,48,0.55)]',
                 tone.border,
               )}
             >
@@ -128,9 +135,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               >
                 <X size={15} aria-hidden="true" />
               </button>
-            </div>
+            </motion.div>
           )
         })}
+        </AnimatePresence>
       </div>
     </ToastContext.Provider>
   )

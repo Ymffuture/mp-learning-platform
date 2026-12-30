@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { Link, Outlet, createRootRouteWithContext, useRouter } from '@tanstack/react-router'
 import { HeadContent, Scripts } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
+import { MotionConfig } from 'framer-motion'
 import { Analytics } from '@vercel/analytics/react'
 import { AppShell } from '@/components/layout/AppShell'
 import { MpMark } from '@/components/brand/MpLogo'
@@ -72,11 +73,13 @@ function RootApp() {
   const { queryClient } = Route.useRouteContext()
   return (
     <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <AppShell>
-          <Outlet />
-        </AppShell>
-      </ToastProvider>
+      <MotionConfig reducedMotion="user">
+        <ToastProvider>
+          <AppShell>
+            <Outlet />
+          </AppShell>
+        </ToastProvider>
+      </MotionConfig>
     </QueryClientProvider>
   )
 }

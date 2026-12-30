@@ -1,10 +1,12 @@
 import { useRouterState } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogoLoader } from './LogoLoader'
 import { DesktopSidebar, SidebarContent } from './Sidebar'
 import { SiteFooter } from './SiteFooter'
 import { Sona } from '@/components/sona/Sona'
+import { EASE_ROUTE } from '@/lib/motion'
 
 export function AppShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -85,35 +87,49 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Menu size={20} aria-hidden="true" />
       </button>
 
-      {menuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" id="mobile-navigation">
-          <button
-            type="button"
-            className="absolute inset-0 h-full w-full cursor-default bg-navy-deep/75"
-            aria-label="Close navigation menu"
-            tabIndex={-1}
-            onClick={closeMenu}
-          />
-          <aside
-            ref={drawerRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="MP Academy navigation"
-            className="absolute inset-y-0 left-0 w-[304px] max-w-[90vw] overflow-hidden border-r border-white/15 shadow-2xl"
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            key="mobile-navigation"
+            id="mobile-navigation"
+            className="fixed inset-0 z-50 lg:hidden"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: EASE_ROUTE }}
           >
             <button
-              ref={closeRef}
               type="button"
-              className="btn-icon absolute right-3 top-5 z-10"
+              className="absolute inset-0 h-full w-full cursor-default bg-navy-deep/75"
               aria-label="Close navigation menu"
+              tabIndex={-1}
               onClick={closeMenu}
+            />
+            <motion.aside
+              ref={drawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="MP Academy navigation"
+              className="absolute inset-y-0 left-0 w-[304px] max-w-[90vw] overflow-hidden border-r border-white/15 shadow-2xl"
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.3, ease: EASE_ROUTE }}
             >
-              <X size={20} aria-hidden="true" />
-            </button>
-            <SidebarContent onNavigate={() => setMenuOpen(false)} />
-          </aside>
-        </div>
-      )}
+              <button
+                ref={closeRef}
+                type="button"
+                className="btn-icon absolute right-3 top-5 z-10"
+                aria-label="Close navigation menu"
+                onClick={closeMenu}
+              >
+                <X size={20} aria-hidden="true" />
+              </button>
+              <SidebarContent onNavigate={() => setMenuOpen(false)} />
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="min-h-screen lg:pl-[284px]">
         <main id="main-content" tabIndex={-1} className="min-h-[70vh] pt-16 outline-none lg:pt-0">

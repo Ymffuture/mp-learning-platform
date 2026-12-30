@@ -21,6 +21,8 @@ import {
   UserRound,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { EASE_ROUTE } from '@/lib/motion'
 import { useHydrated } from '@/lib/useHydrated'
 import { Wordmark } from '@/components/brand/MpLogo'
 import { Avatar } from '@/components/ui/Avatar'
@@ -108,21 +110,33 @@ function ExpandableGroup({
         <span className="min-w-0 flex-1">{group.label}</span>
         <ChevronDown size={15} aria-hidden="true" className={cn('flex-none transition-transform', open && 'rotate-180')} />
       </button>
-      {open && (
-        <div id={regionId} className="ml-5 mt-1 flex flex-col border-l border-white/12 pl-1.5">
-          {group.children.map((child) => (
-            <NavRow
-              key={child.to}
-              to={child.to}
-              label={child.label}
-              icon={child.icon}
-              active={isActive(pathname, child.params ? `/subjects/${child.params.slug}` : child.to)}
-              onNavigate={onNavigate}
-              params={child.params}
-            />
-          ))}
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key={regionId}
+            id={regionId}
+            className="overflow-hidden"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.22, ease: EASE_ROUTE }}
+          >
+            <div className="ml-5 mt-1 flex flex-col border-l border-white/12 pl-1.5">
+              {group.children.map((child) => (
+                <NavRow
+                  key={child.params ? `${child.to}-${child.params.slug}` : child.to}
+                  to={child.to}
+                  label={child.label}
+                  icon={child.icon}
+                  active={isActive(pathname, child.params ? `/subjects/${child.params.slug}` : child.to)}
+                  onNavigate={onNavigate}
+                  params={child.params}
+                />
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

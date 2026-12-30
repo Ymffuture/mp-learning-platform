@@ -1,9 +1,11 @@
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { motion } from 'framer-motion'
 import { ArrowUpRight, Check, Clock, FileText, Sparkles } from 'lucide-react'
 import { FourPointStar } from '@/components/brand/MpLogo'
 import { AscentMap } from '@/components/home/AscentMap'
 import { SUBJECT_ACCENT, SubjectCodeTile } from '@/components/SubjectGlyph'
 import { SUBJECTS, formatZar } from '@/lib/constants'
+import { EASE_ROUTE, fadeIn, inViewOnce, riseIn, staggerChildren } from '@/lib/motion'
 
 export const Route = createFileRoute('/')({
   head: () => ({
@@ -55,12 +57,12 @@ function HomePage() {
       <section className="relative overflow-hidden">
         <div className="mx-auto max-w-[1180px] px-5 pb-14 pt-10 sm:px-8 sm:pb-20 sm:pt-14 lg:px-10 lg:pb-24 lg:pt-20">
           <div className="grid items-center gap-12 xl:grid-cols-[1.02fr_0.98fr] xl:gap-14">
-            <div className="reveal">
-              <p className="eyebrow flex items-center gap-2.5">
+            <motion.div variants={staggerChildren(0.09, 0.05)} initial="hidden" animate="visible">
+              <motion.p variants={riseIn} className="eyebrow flex items-center gap-2.5">
                 <FourPointStar size={13} className="text-gold" />
                 CAPS · Grades 10–12 · South Africa
-              </p>
-              <h1 className="mt-5 text-balance text-[2.65rem] font-semibold leading-[1.04] sm:text-6xl xl:text-[4.15rem]">
+              </motion.p>
+              <motion.h1 variants={riseIn} className="mt-5 text-balance text-[2.65rem] font-semibold leading-[1.04] sm:text-6xl xl:text-[4.15rem]">
                 Your next summit starts with{' '}
                 <span className="relative inline-block text-teal-deep">
                   one clear step.
@@ -73,12 +75,12 @@ function HomePage() {
                     <path d="M2 8.5C66 2.5 130 11 198 5.5c44-3.6 82-2 120 1.5" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="square" />
                   </svg>
                 </span>
-              </h1>
-              <p className="mt-7 max-w-xl text-pretty text-lg leading-relaxed text-[#42596c] sm:text-[1.12rem]">
+              </motion.h1>
+              <motion.p variants={riseIn} className="mt-7 max-w-xl text-pretty text-lg leading-relaxed text-[#42596c] sm:text-[1.12rem]">
                 A guided learning pathway in Mathematics, Physics and Life Sciences. Build the habits that earn marks, prove your readiness with an entrance paper in the subject you choose, and unlock your application — one waypoint at a time.
-              </p>
+              </motion.p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <motion.div variants={riseIn} className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link to="/assessments" className="btn btn-primary btn-lg">
                   <span>Start the entrance assessment</span>
                   <span className="btn-chevron" aria-hidden="true">→</span>
@@ -87,9 +89,9 @@ function HomePage() {
                   <span>Explore the subjects</span>
                   <span className="btn-chevron" aria-hidden="true">→</span>
                 </Link>
-              </div>
+              </motion.div>
 
-              <ul className="mt-8 flex flex-col gap-2.5 text-sm text-[#4f6578] sm:flex-row sm:flex-wrap sm:gap-x-6">
+              <motion.ul variants={riseIn} className="mt-8 flex flex-col gap-2.5 text-sm text-[#4f6578] sm:flex-row sm:flex-wrap sm:gap-x-6">
                 {heroFacts.map((fact) => (
                   <li key={fact} className="flex items-center gap-2">
                     <span className="flex h-4 w-4 flex-none items-center justify-center bg-teal text-white">
@@ -98,19 +100,29 @@ function HomePage() {
                     {fact}
                   </li>
                 ))}
-              </ul>
-            </div>
+              </motion.ul>
+            </motion.div>
 
-            <div className="reveal reveal-2">
+            <motion.div
+              initial={{ opacity: 0, x: 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.7, ease: EASE_ROUTE, delay: 0.12 }}
+            >
               <AscentMap />
-            </div>
+            </motion.div>
           </div>
         </div>
       </section>
 
       <section aria-labelledby="subjects-heading" className="border-y border-line bg-white">
         <div className="mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 lg:px-10">
-          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <motion.div
+            className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between"
+            variants={fadeIn}
+            initial="hidden"
+            whileInView="visible"
+            viewport={inViewOnce}
+          >
             <div className="max-w-2xl">
               <p className="eyebrow">Three subjects · One clear route</p>
               <h2 id="subjects-heading" className="mt-3 text-balance text-3xl font-semibold sm:text-[2.55rem]">
@@ -120,15 +132,24 @@ function HomePage() {
             <p className="max-w-sm text-pretty text-[0.95rem] leading-relaxed text-[#52697c]">
               Every subject follows the same promise: explain the idea, practise it at your grade level, then show what you know.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {SUBJECTS.map((subject, index) => {
+          <motion.div
+            className="mt-10 grid gap-6 md:grid-cols-3"
+            variants={staggerChildren(0.1)}
+            initial="hidden"
+            whileInView="visible"
+            viewport={inViewOnce}
+          >
+            {SUBJECTS.map((subject) => {
               const accent = SUBJECT_ACCENT[subject.slug]
               return (
-                <article
+                <motion.article
                   key={subject.slug}
-                  className={`reveal reveal-${index + 1} group flex flex-col border border-line bg-white transition-transform duration-200 hover:-translate-y-1`}
+                  variants={riseIn}
+                  whileHover={{ y: -4 }}
+                  transition={{ duration: 0.2, ease: 'easeOut' }}
+                  className="group flex flex-col border border-line bg-white"
                 >
                   <div className={`h-1.5 w-full ${accent.bar}`} aria-hidden="true" />
                   <div className="flex flex-1 flex-col p-6">
@@ -167,10 +188,10 @@ function HomePage() {
                       </Link>
                     </div>
                   </div>
-                </article>
+                </motion.article>
               )
             })}
-          </div>
+          </motion.div>
         </div>
       </section>
 
@@ -199,11 +220,18 @@ function HomePage() {
               </div>
             </div>
 
-            <ol className="grid gap-5 md:grid-cols-3">
+            <motion.ol
+              className="grid gap-5 md:grid-cols-3"
+              variants={staggerChildren(0.1)}
+              initial="hidden"
+              whileInView="visible"
+              viewport={inViewOnce}
+            >
               {journeySteps.map((step, index) => (
-                <li
+                <motion.li
                   key={step.label}
-                  className={`reveal reveal-${index + 2} flex flex-col border border-line border-t-4 bg-white p-6 ${step.accent} ${
+                  variants={riseIn}
+                  className={`flex flex-col border border-line border-t-4 bg-white p-6 ${step.accent} ${
                     index === 1 ? 'md:mt-10' : index === 2 ? 'md:mt-20' : ''
                   }`}
                 >
@@ -216,16 +244,22 @@ function HomePage() {
                   <h3 className="mt-6 text-xl font-semibold">{step.title}</h3>
                   <p className="mt-3 flex-1 text-[0.93rem] leading-relaxed text-[#52697c]">{step.body}</p>
                   <p className="mt-5 border-t border-mist pt-4 text-[0.78rem] font-medium leading-relaxed text-navy">{step.note}</p>
-                </li>
+                </motion.li>
               ))}
-            </ol>
+            </motion.ol>
           </div>
         </div>
       </section>
 
       <section aria-labelledby="pricing-heading" className="bg-paper pb-16 sm:pb-20 lg:pb-24">
         <div className="mx-auto max-w-[1180px] px-5 sm:px-8 lg:px-10">
-          <div className="panel-dark relative overflow-hidden">
+          <motion.div
+            className="panel-dark relative overflow-hidden"
+            variants={fadeIn}
+            initial="hidden"
+            whileInView="visible"
+            viewport={inViewOnce}
+          >
             <div className="grid gap-10 p-7 sm:p-10 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-14 lg:p-12">
               <div>
                 <p className="eyebrow eyebrow-gold">Programme fees</p>
@@ -286,13 +320,19 @@ function HomePage() {
                 </Link>
               </div>
             </div>
-          </div>
+          </motion.div>
         </div>
       </section>
 
       <section className="bg-white">
         <div className="mx-auto max-w-[1180px] px-5 py-16 sm:px-8 sm:py-20 lg:px-10">
-          <div className="grid items-center gap-8 lg:grid-cols-[1fr_auto]">
+          <motion.div
+            className="grid items-center gap-8 lg:grid-cols-[1fr_auto]"
+            variants={fadeIn}
+            initial="hidden"
+            whileInView="visible"
+            viewport={inViewOnce}
+          >
             <div className="max-w-2xl">
               <p className="eyebrow flex items-center gap-2">
                 <FourPointStar size={13} className="text-gold" />
@@ -315,7 +355,7 @@ function HomePage() {
                 <span className="btn-chevron" aria-hidden="true">→</span>
               </Link>
             </div>
-          </div>
+          </motion.div>
         </div>
       </section>
     </>
