@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { ASSESSMENT_RULES, SUBJECTS, SUBJECT_BY_SLUG, type SubjectSlug } from '@/lib/constants'
+import {
+  ASSESSMENT_RULES,
+  MANUAL_PAYMENT_METHODS,
+  SUBJECTS,
+  SUBJECT_BY_SLUG,
+  formatZar,
+  type ManualPaymentMethod,
+  type SubjectSlug,
+} from '@/lib/constants'
 import { priceInCents } from '@/lib/domain'
 import { AppError } from '@/lib/errors'
 import { applicationDataSchema, type ApplicationData } from '@/lib/schemas'
@@ -7,7 +15,7 @@ import { signWebhookPayload, verifyWebhookSignature } from '@/lib/signing'
 import { requireAdmin, requireStudent } from './auth.server'
 import { decryptString, getWebhookSecret } from './crypto.server'
 import { getDb, type Db } from './db.server'
-import { consumeRateLimit, getBaseUrl, isProduction } from './email.server'
+import { consumeRateLimit, getBaseUrl, isProduction, sendEmail } from './email.server'
 
 type PaymentRow = {
   id: string
@@ -20,6 +28,12 @@ type PaymentRow = {
   provider: string | null
   provider_ref: string | null
   checkout_url: string | null
+  manual_method: string | null
+  payment_reference: string | null
+  payer_note: string | null
+  review_note: string | null
+  reviewed_by: string | null
+  reviewed_at: string | Date | null
   created_at: string | Date
   paid_at: string | Date | null
   webhook_events: unknown
@@ -57,8 +71,17 @@ export type PaymentSummary = {
   status: PaymentRow['status']
   provider: string | null
   checkoutUrl: string | null
+  manualMethod: ManualPaymentMethod | null
+  paymentReference: string | null
+  payerNote: string | null
+  reviewNote: string | null
+  reviewedAt: string | null
   createdAt: string | null
   paidAt: string | null
+}
+
+function sanitiseManualMethod(value: string | null): ManualPaymentMethod | null {
+  return MANUAL_PAYMENT_METHODS.find((method) => method.value === value)?.value ?? null
 }
 
 function toSummary(row: PaymentRow): PaymentSummary {
@@ -71,6 +94,11 @@ function toSummary(row: PaymentRow): PaymentSummary {
     status: row.status,
     provider: row.provider,
     checkoutUrl: row.status === 'pending' ? row.checkout_url : null,
+    manualMethod: sanitiseManualMethod(row.manual_method ?? null),
+    paymentReference: row.payment_reference ?? null,
+    payerNote: row.payer_note ?? null,
+    reviewNote: row.review_note ?? null,
+    reviewedAt: toIso(row.reviewed_at ?? null),
     createdAt: toIso(row.created_at),
     paidAt: toIso(row.paid_at),
   }
@@ -101,12 +129,25 @@ async function passedSubjectsFor(db: Db, userId: string): Promise<SubjectSlug[]>
   return rows.map((row) => row.subject)
 }
 
+async function resolvePayableSubjects(db: Db, userId: string, data: ApplicationData) {
+  const passed = await passedSubjectsFor(db, userId)
+  if (!data.subjectsChosen.every((subject) => passed.includes(subject))) {
+    throw new AppError('SUBJECT_NOT_PASSED', 'You can only pay for subjects in which you passed the entrance paper.')
+  }
+  const subjects = [...data.subjectsChosen].sort((a, b) => SUBJECTS.findIndex((s) => s.slug === a) - SUBJECTS.findIndex((s) => s.slug === b))
+  const amountCents = priceInCents(subjects)
+  if (!Number.isInteger(amountCents) || amountCents <= 0) {
+    throw new AppError('INVALID_AMOUNT', 'The programme fee could not be calculated. Contact admissions.')
+  }
+  return { subjects, amountCents }
+}
+
 export type PaymentIntent = {
   paymentId: string
   amountCents: number
   currency: string
   checkoutUrl: string | null
-  provider: 'stripe' | 'development'
+  provider: 'stripe' | 'development' | 'manual'
   dev: boolean
   submittedSubjects: SubjectSlug[]
 }
@@ -130,21 +171,13 @@ export async function createPaymentIntent(input: { applicationId: string }): Pro
       amountCents: paid.amount_cents,
       currency: paid.currency,
       checkoutUrl: null,
-      provider: paid.provider === 'stripe' ? 'stripe' : 'development',
+      provider: paid.provider === 'stripe' ? 'stripe' : paid.provider === 'manual' ? 'manual' : 'development',
       dev: false,
       submittedSubjects: sanitiseSubjects(paid.subjects),
     }
   }
 
-  const passed = await passedSubjectsFor(db, user.id)
-  if (!data.subjectsChosen.every((subject) => passed.includes(subject))) {
-    throw new AppError('SUBJECT_NOT_PASSED', 'You can only pay for subjects in which you passed the entrance paper.')
-  }
-  const subjects = [...data.subjectsChosen].sort((a, b) => SUBJECTS.findIndex((s) => s.slug === a) - SUBJECTS.findIndex((s) => s.slug === b))
-  const amountCents = priceInCents(subjects)
-  if (!Number.isInteger(amountCents) || amountCents <= 0) {
-    throw new AppError('INVALID_AMOUNT', 'The programme fee could not be calculated. Contact admissions.')
-  }
+  const { subjects, amountCents } = await resolvePayableSubjects(db, user.id, data)
   const stripeSecret = process.env.STRIPE_SECRET_KEY
   const provider = stripeSecret ? 'stripe' : 'development'
   if (!stripeSecret && isProduction()) {
@@ -225,6 +258,78 @@ export async function createPaymentIntent(input: { applicationId: string }): Pro
     await db.query(`UPDATE payments SET status = 'failed' WHERE id = $1 AND status = 'pending'`, [paymentId])
     throw new AppError('PAYMENT_START_FAILED', 'The secure payment page could not be opened. Please try again in a moment.')
   }
+}
+
+export type ManualPaymentSubmission = {
+  paymentId: string
+  amountCents: number
+  currency: string
+  status: 'pending'
+}
+
+/**
+ * Learners who pay by PayShap, EFT or cash submit the reference they used (student ID or
+ * referral code). The amount is always recalculated on the server; staff approval is required
+ * before the record becomes paid.
+ */
+export async function submitManualPayment(input: {
+  applicationId: string
+  method: ManualPaymentMethod
+  reference: string
+  note?: string
+}): Promise<ManualPaymentSubmission> {
+  const user = await requireStudent()
+  const db = await getDb()
+  const limit = await consumeRateLimit(db, `manualpay:${user.id}`, 20, 60 * 60 * 1000)
+  if (!limit.allowed) throw new AppError('RATE_LIMITED', 'Too many payment submissions. Please wait a little and try again.')
+
+  const method = MANUAL_PAYMENT_METHODS.find((item) => item.value === input.method)?.value
+  if (!method) throw new AppError('INVALID_METHOD', 'Choose PayShap, bank transfer or cash.')
+  const reference = input.reference.trim().slice(0, 80)
+  if (reference.length < 2) {
+    throw new AppError('INVALID_REFERENCE', 'Enter the student ID or referral code you used as your payment reference.')
+  }
+  const note = (input.note ?? '').trim().slice(0, 300) || null
+
+  const { application, data } = await loadApplicationForPayment(db, user.id, input.applicationId)
+  if (application.status !== 'submitted') {
+    if (application.status === 'under_review' || application.status === 'accepted') {
+      throw new AppError('ALREADY_PROCESSING', 'This application has already moved into review. No further payment is needed.')
+    }
+    throw new AppError('INVALID_STATE', 'Submit your application before making a payment.')
+  }
+
+  const paid = await db.one<PaymentRow>(`SELECT * FROM payments WHERE application_id = $1 AND status = 'paid' LIMIT 1`, [application.id])
+  if (paid) throw new AppError('ALREADY_PROCESSING', 'This application has already been paid. No further payment is needed.')
+
+  const { subjects, amountCents } = await resolvePayableSubjects(db, user.id, data)
+
+  const existingPending = await db.one<PaymentRow>(
+    `SELECT * FROM payments WHERE application_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1`,
+    [application.id],
+  )
+  if (existingPending) {
+    if (existingPending.provider === 'manual' && existingPending.amount_cents === amountCents && existingPending.currency === 'ZAR') {
+      await db.query(
+        `UPDATE payments SET manual_method = $1, payment_reference = $2, payer_note = $3 WHERE id = $4 AND status = 'pending'`,
+        [method, reference, note, existingPending.id],
+      )
+      await db.query(
+        `UPDATE payments SET status = 'cancelled' WHERE application_id = $1 AND status = 'pending' AND id <> $2`,
+        [application.id, existingPending.id],
+      )
+      return { paymentId: existingPending.id, amountCents, currency: 'ZAR', status: 'pending' }
+    }
+    await db.query(`UPDATE payments SET status = 'cancelled' WHERE application_id = $1 AND status = 'pending'`, [application.id])
+  }
+
+  const paymentId = randomUUID()
+  await db.query(
+    `INSERT INTO payments (id, user_id, application_id, subjects, amount_cents, currency, status, provider, manual_method, payment_reference, payer_note)
+     VALUES ($1, $2, $3, $4::jsonb, $5, 'ZAR', 'pending', 'manual', $6, $7, $8)`,
+    [paymentId, user.id, application.id, JSON.stringify(subjects), amountCents, method, reference, note],
+  )
+  return { paymentId, amountCents, currency: 'ZAR', status: 'pending' }
 }
 
 export async function listMyPayments(): Promise<{ payments: PaymentSummary[] }> {
@@ -336,6 +441,9 @@ export async function handlePaymentWebhook(
   const db = await getDb()
   const payment = await db.one<PaymentRow>(`SELECT * FROM payments WHERE id = $1`, [event.paymentId])
   if (!payment) return { status: 404, body: { error: 'Payment not found.' } }
+  if (payment.provider !== 'stripe' && payment.provider !== 'development') {
+    return { status: 400, body: { error: 'This payment is verified manually and does not accept provider notifications.' } }
+  }
 
   const expectedKind = payment.provider === 'stripe' ? 'stripe' : 'dev'
   if (expectedKind !== headerKind) {
@@ -413,14 +521,19 @@ export async function simulateDevPayment(input: { paymentId: string }): Promise<
   return { status: 'paid' }
 }
 
-export type AdminPayment = PaymentSummary & { applicantEmail: string; applicationStatus: string }
+export type AdminPayment = PaymentSummary & {
+  applicantEmail: string
+  applicationStatus: string
+  reviewerEmail: string | null
+}
 
 export async function adminListPayments(): Promise<{ payments: AdminPayment[] }> {
   await requireAdmin()
   const db = await getDb()
-  const rows = await db.query<PaymentRow & { applicant_email: string; application_status: string }>(
-    `SELECT p.*, u.email AS applicant_email, a.status AS application_status
+  const rows = await db.query<PaymentRow & { applicant_email: string; application_status: string; reviewer_email: string | null }>(
+    `SELECT p.*, u.email AS applicant_email, a.status AS application_status, r.email AS reviewer_email
      FROM payments p JOIN users u ON u.id = p.user_id JOIN applications a ON a.id = p.application_id
+     LEFT JOIN users r ON r.id = p.reviewed_by
      ORDER BY p.created_at DESC LIMIT 100`,
   )
   return {
@@ -428,6 +541,74 @@ export async function adminListPayments(): Promise<{ payments: AdminPayment[] }>
       ...toSummary(row),
       applicantEmail: row.applicant_email,
       applicationStatus: row.application_status,
+      reviewerEmail: row.reviewer_email ?? null,
     })),
   }
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char)
+}
+
+/**
+ * Manual payments (PayShap, EFT, cash) are only settled by an administrator after they have
+ * matched the submitted student ID / referral code reference to money received. Card webhooks
+ * and the development simulator can never settle these records.
+ */
+export async function adminReviewManualPayment(input: {
+  paymentId: string
+  decision: 'approve' | 'reject'
+  note?: string
+}): Promise<{ status: 'paid' | 'cancelled' }> {
+  const admin = await requireAdmin()
+  const db = await getDb()
+  const payment = await db.one<PaymentRow & { applicant_email: string }>(
+    `SELECT p.*, u.email AS applicant_email FROM payments p JOIN users u ON u.id = p.user_id WHERE p.id = $1`,
+    [input.paymentId],
+  )
+  if (!payment) throw new AppError('NOT_FOUND', 'That payment could not be found.')
+  if (payment.provider !== 'manual') {
+    throw new AppError('INVALID_PROVIDER', 'Only PayShap, bank transfer or cash payments can be approved from this page.')
+  }
+  if (payment.status === 'paid' && input.decision === 'approve') return { status: 'paid' }
+  if (payment.status !== 'pending') throw new AppError('INVALID_STATE', 'This payment is no longer awaiting approval.')
+
+  const note = (input.note ?? '').trim().slice(0, 300)
+  const nextStatus = input.decision === 'approve' ? 'paid' : 'cancelled'
+  const updated = await db.one<{ id: string }>(
+    `UPDATE payments
+     SET status = $1,
+         paid_at = CASE WHEN $1 = 'paid' THEN now() ELSE paid_at END,
+         reviewed_by = $2,
+         reviewed_at = now(),
+         review_note = $3
+     WHERE id = $4 AND status = 'pending'
+     RETURNING id`,
+    [nextStatus, admin.id, note || null, payment.id],
+  )
+  if (!updated) throw new AppError('INVALID_STATE', 'This payment is no longer awaiting approval.')
+
+  const reference = `MPA-${payment.application_id.slice(0, 8).toUpperCase()}`
+  const approved = input.decision === 'approve'
+  const copy = approved
+    ? {
+        subject: 'Your MP Academy payment has been approved',
+        message: `We have verified your payment of ${formatZar(payment.amount_cents / 100)}. Your application can now move into review.`,
+      }
+    : {
+        subject: 'We could not verify your MP Academy payment',
+        message: 'We could not match your payment to a received PayShap, bank transfer or cash payment. Please check your details and submit the payment again, or contact admissions.',
+      }
+  await sendEmail({
+    db,
+    userId: payment.user_id,
+    to: payment.applicant_email,
+    kind: `payment_manual_${input.decision}`,
+    subject: copy.subject,
+    text: `${copy.message}${note ? `\n\nMessage from admissions: ${note}` : ''}\n\nReference: ${reference}`,
+    html: `<p>${escapeHtml(copy.message)}</p>${note ? `<p><strong>Message from admissions:</strong> ${escapeHtml(note)}</p>` : ''}<p>Reference: ${escapeHtml(reference)}</p>`,
+  }).catch((error) => console.error('[payments] Manual review email failed:', error))
+
+  console.info(`[payments] ${admin.email} ${approved ? 'approved' : 'rejected'} manual payment ${payment.id}`)
+  return { status: nextStatus }
 }

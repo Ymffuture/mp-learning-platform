@@ -5,7 +5,8 @@ import { CheckCircle2, CreditCard, ExternalLink, FlaskConical, ReceiptText, Shie
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { EmptyState, Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
-import { PAIR_PRICES, SUBJECT_BY_SLUG, SUBJECT_SLUGS, formatZar, pairKey, type SubjectSlug } from '@/lib/constants'
+import { ManualPaymentPanel } from '@/components/payments/ManualPaymentPanel'
+import { PAIR_PRICES, SUBJECT_BY_SLUG, SUBJECT_SLUGS, formatZar, manualPaymentMethodLabel, pairKey, type SubjectSlug } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
 import { requireStudentRoute } from '@/lib/guards'
 import { getApplicationStatusFn } from '@/server/application.functions'
@@ -52,6 +53,7 @@ function PaymentsPage() {
   const latestPayment = payments[0] ?? null
   const paidPayment = payments.find((payment) => payment.status === 'paid') ?? null
   const pendingDevPayment = payments.find((payment) => payment.status === 'pending' && payment.provider === 'development') ?? null
+  const pendingManualPayment = payments.find((payment) => payment.status === 'pending' && payment.provider === 'manual') ?? null
   const activeDevId = simulateSuccess ? null : (devPromptPaymentId ?? pendingDevPayment?.id ?? null)
 
   const intentMutation = useMutation({
@@ -118,7 +120,7 @@ function PaymentsPage() {
       <PageHeader
         eyebrow="Payments"
         title="One clear fee. Verified before review."
-        description="Your programme fee is calculated on the server from the subjects in your submitted application. A payment is only marked as paid after a signed notification from the payment provider has been verified."
+        description="Your programme fee is calculated on the server from the subjects in your submitted application. Card payments are marked paid after a signed provider notification is verified; PayShap, bank transfer and cash payments are approved by admissions once your reference is matched to money received."
         actions={
           <Link to="/account/application" className="btn btn-secondary">
             <span>Application status</span>
@@ -253,7 +255,7 @@ function PaymentsPage() {
               >
                 <span className="flex items-center gap-2">
                   <CreditCard size={17} aria-hidden="true" />
-                  {latestPayment?.status === 'pending' && latestPayment.checkoutUrl ? 'Continue to secure payment' : `Pay ${formatZar(amountDueCents / 100)} securely`}
+                  {latestPayment?.status === 'pending' && latestPayment.checkoutUrl ? 'Continue to secure card payment' : `Pay ${formatZar(amountDueCents / 100)} by card securely`}
                 </span>
               </Button>
             ) : applicationStatus !== 'submitted' ? (
@@ -274,6 +276,16 @@ function PaymentsPage() {
           </section>
 
           <div className="space-y-6">
+            {canPay && app?.applicationId && (
+              <ManualPaymentPanel
+                key={pendingManualPayment?.id ?? 'new-manual-payment'}
+                applicationId={app.applicationId}
+                studentReference={app.reference ?? `MPA-${app.applicationId.slice(0, 8).toUpperCase()}`}
+                amountDueCents={amountDueCents}
+                pendingManual={pendingManualPayment}
+              />
+            )}
+
             {activeDevId && import.meta.env.DEV && (
               <section className="border-2 border-dashed border-teal bg-[#f0f9f7] p-6" aria-labelledby="dev-payment-heading">
                 <p className="eyebrow flex items-center gap-2"><FlaskConical size={14} aria-hidden="true" /> Local preview · Development simulator</p>
@@ -302,8 +314,8 @@ function PaymentsPage() {
             <section className="panel p-6">
               <p className="eyebrow">What happens after payment</p>
               <ol className="mt-3 space-y-3 text-sm leading-relaxed text-[#4b6275]">
-                <li className="flex gap-3"><span className="font-display font-semibold text-teal-deep">01</span><span>The provider sends a signed notification to our webhook.</span></li>
-                <li className="flex gap-3"><span className="font-display font-semibold text-teal-deep">02</span><span>Our server verifies the signature, provider, amount and currency, then records the payment as paid.</span></li>
+                <li className="flex gap-3"><span className="font-display font-semibold text-teal-deep">01</span><span>Card payments send a signed provider notification to our webhook. For PayShap, bank transfer or cash, admissions checks the reference you submitted against the payment received.</span></li>
+                <li className="flex gap-3"><span className="font-display font-semibold text-teal-deep">02</span><span>Our server verifies card notifications for signature, provider, amount and currency. An administrator approves a manual payment only once the money is matched and received.</span></li>
                 <li className="flex gap-3"><span className="font-display font-semibold text-teal-deep">03</span><span>An admissions administrator can then move your application to “Under review”.</span></li>
                 <li className="flex gap-3"><span className="font-display font-semibold text-teal-deep">04</span><span>You see every status change here and in Application Status.</span></li>
               </ol>
@@ -350,12 +362,29 @@ function PaymentsPage() {
                     </td>
                     <td>{payment.subjects.map((slug) => SUBJECT_BY_SLUG[slug].name).join(' + ')}</td>
                     <td className="whitespace-nowrap font-display font-semibold text-navy">{formatZar(payment.amountCents / 100)}</td>
-                    <td>{payment.provider === 'stripe' ? 'Secure card checkout' : payment.provider === 'development' ? 'Development simulator' : 'Payment provider'}</td>
+                    <td>
+                      {payment.provider === 'stripe'
+                        ? 'Secure card checkout'
+                        : payment.provider === 'development'
+                          ? 'Development simulator'
+                          : payment.provider === 'manual'
+                            ? manualPaymentMethodLabel(payment.manualMethod)
+                            : 'Payment provider'}
+                      {payment.provider === 'manual' && payment.paymentReference && (
+                        <span className="mt-0.5 block text-xs text-[#63798b]">Ref {payment.paymentReference}</span>
+                      )}
+                    </td>
                     <td>
                       <span className={payment.status === 'paid' ? 'tag tag-teal' : payment.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'}>
                         {payment.status === 'paid' && <CheckCircle2 size={12} aria-hidden="true" />}
                         {payment.status}
                       </span>
+                      {payment.provider === 'manual' && payment.status === 'pending' && (
+                        <span className="mt-1 block text-xs text-[#765417]">Awaiting approval</span>
+                      )}
+                      {payment.provider === 'manual' && payment.status === 'cancelled' && payment.reviewNote && (
+                        <span className="mt-1 block text-xs text-[#8c1d17]">{payment.reviewNote}</span>
+                      )}
                     </td>
                   </tr>
                 ))}

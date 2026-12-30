@@ -172,7 +172,6 @@ function Sona() {
 
   useEffect(() => {
     if (!open) return
-    inputRef.current?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -293,7 +292,6 @@ function Sona() {
       if (abortRef.current === controller) abortRef.current = null
       setPending(false)
       setStreamingId(null)
-      window.setTimeout(() => inputRef.current?.focus(), 0)
     }
   }
 

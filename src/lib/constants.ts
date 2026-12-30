@@ -141,3 +141,23 @@ export function formatZar(amount: number): string {
     maximumFractionDigits: 0,
   }).format(amount)
 }
+
+export const MANUAL_PAYMENT_METHODS = [
+  { value: 'payshap', label: 'PayShap' },
+  { value: 'bank_transfer', label: 'Bank transfer (EFT)' },
+  { value: 'cash', label: 'Cash' },
+] as const
+
+export type ManualPaymentMethod = (typeof MANUAL_PAYMENT_METHODS)[number]['value']
+
+export function manualPaymentMethodLabel(value: string | null | undefined): string {
+  return MANUAL_PAYMENT_METHODS.find((method) => method.value === value)?.label ?? 'Bank transfer, PayShap or cash'
+}
+
+export const BANK_PAYMENT_DETAILS = {
+  accountHolder: 'KGOMOTSO LEONARD NKOSI',
+  bankName: 'GoTyme Bank',
+  accountNumber: '51003021975',
+  branchCode: '678910',
+  payShap: '0744004582',
+} as const

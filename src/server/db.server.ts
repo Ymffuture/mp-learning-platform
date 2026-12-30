@@ -189,6 +189,12 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 CREATE INDEX IF NOT EXISTS payments_user_idx ON payments(user_id);
 CREATE INDEX IF NOT EXISTS payments_app_idx ON payments(application_id);
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS manual_method text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_reference text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS payer_note text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS review_note text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS reviewed_by text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
 
 CREATE TABLE IF NOT EXISTS rate_limits (
   key text NOT NULL,
@@ -216,6 +222,13 @@ CREATE TABLE IF NOT EXISTS email_log (
 `
 
 const HOSTED_MIGRATIONS = `
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS manual_method text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS payment_reference text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS payer_note text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS review_note text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS reviewed_by text;
+ALTER TABLE payments ADD COLUMN IF NOT EXISTS reviewed_at timestamptz;
+
 ALTER TABLE uploads ADD COLUMN IF NOT EXISTS storage_path text;
 ALTER TABLE uploads ALTER COLUMN content_encrypted DROP NOT NULL;
 

@@ -188,6 +188,19 @@ export const devPaymentSchema = z.object({
   paymentId: z.string().uuid(),
 })
 
+export const manualPaymentSchema = z.object({
+  applicationId: z.string().uuid(),
+  method: z.enum(['payshap', 'bank_transfer', 'cash']),
+  reference: z.string().trim().min(2, 'Enter the student ID or referral code you used as your payment reference.').max(80, 'Keep the reference under 80 characters.'),
+  note: z.string().trim().max(300, 'Keep the note under 300 characters.').optional().default(''),
+})
+
+export const adminManualPaymentReviewSchema = z.object({
+  paymentId: z.string().uuid(),
+  decision: z.enum(['approve', 'reject']),
+  note: z.string().trim().max(300, 'Keep the note under 300 characters.').optional().default(''),
+})
+
 export const adminStatusSchema = z.object({
   applicationId: z.string().uuid(),
   status: z.enum(['under_review', 'accepted', 'declined']),

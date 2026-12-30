@@ -162,7 +162,7 @@ function AssignmentPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1180px] px-5 py-10 sm:px-8 sm:py-12 lg:px-10">
+    <div className="mx-auto max-w-[1180px] select-none px-5 py-10 sm:px-8 sm:py-12 lg:px-10">
       <BackToAssignments />
 
       <header className="mt-6 border border-line border-t-4 border-t-gold bg-white p-6 sm:p-8">
