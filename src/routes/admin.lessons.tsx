@@ -8,6 +8,7 @@ import { SubjectCodeTile } from '@/components/SubjectGlyph'
 import { Button } from '@/components/ui/Button'
 import { CheckboxField, SelectField, TextAreaField, TextField } from '@/components/ui/Field'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
+import { useToast } from '@/components/ui/Toast'
 import { SUBJECTS, SUBJECT_BY_SLUG, SUBJECT_SLUGS, type Grade, type SubjectSlug } from '@/lib/constants'
 import { fieldError, zodFieldError } from '@/lib/form'
 import { formatDateTime } from '@/lib/format'
@@ -34,6 +35,7 @@ export const Route = createFileRoute('/admin/lessons')({
 
 function AdminLessonsPage() {
   const fetchLessons = useServerFn(adminListLessonsFn)
+  const { toast } = useToast()
   const { data: result } = useSuspenseQuery({ queryKey: ['admin-lessons'], queryFn: () => fetchLessons() })
   const [editing, setEditing] = useState<AdminLesson | null | 'new'>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -77,7 +79,11 @@ function AdminLessonsPage() {
           key={editing === 'new' ? 'new' : editing.id}
           lesson={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={(message) => { setEditing(null); setNotice(message) }}
+          onSaved={(message) => {
+            setEditing(null)
+            setNotice(message)
+            toast({ title: 'Lesson saved', description: message, tone: 'success' })
+          }}
         />
       )}
 

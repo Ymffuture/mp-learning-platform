@@ -2,6 +2,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { ArrowLeft, CalendarClock, Check, CheckCircle2, X, XCircle } from 'lucide-react'
+import { MathText } from '@/components/MathText'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
 import { formatDateTime } from '@/lib/format'
 import { requireStudentRoute } from '@/lib/guards'
@@ -205,7 +206,7 @@ function ResultDetailPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6a7f91]">Question {index + 1}</p>
-                    <p className="mt-1.5 font-display text-[0.98rem] font-semibold leading-relaxed text-navy">{item.prompt}</p>
+                    <MathText as="p" text={item.prompt} className="mt-1.5 block font-display text-[0.98rem] font-semibold leading-relaxed text-navy" />
                   </div>
                   <span className={`hidden flex-none sm:inline-flex ${item.isCorrect ? 'tag tag-teal' : 'tag tag-red'}`}>
                     {item.isCorrect ? 'Correct · 2 marks' : 'Incorrect · 0 marks'}
@@ -232,7 +233,7 @@ function ResultDetailPage() {
                           <span className="mt-0.5 flex h-5 w-5 flex-none items-center justify-center border border-current/20 font-display text-[10px] font-semibold uppercase" aria-hidden="true">
                             {String.fromCharCode(65 + optionIndex)}
                           </span>
-                          <span className="flex-1">{option}</span>
+                          <MathText text={option} className="min-w-0 flex-1" />
                           {isCorrect && <span className="flex-none text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-teal-deep">Correct</span>}
                           {isWrongSelected && <span className="flex-none text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-[#8c1d17]">Your answer</span>}
                           {isSelected && isCorrect && <span className="flex-none text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-teal-deep">Your answer</span>}
@@ -243,10 +244,11 @@ function ResultDetailPage() {
                   {item.selectedIndex === null && (
                     <p className="mt-2 text-xs font-medium text-[#8c1d17]">You did not answer this question.</p>
                   )}
-                  <div className="mt-4 border-l-2 border-gold bg-paper px-4 py-3 text-sm leading-relaxed text-[#435a6d]">
-                    <span className="font-semibold text-navy">Why: </span>
-                    {item.explanation}
-                  </div>
+                  <MathText
+                    as="div"
+                    text={`Why: ${item.explanation}`}
+                    className="mt-4 border-l-2 border-gold bg-paper px-4 py-3 text-sm leading-relaxed text-[#435a6d]"
+                  />
                 </div>
               </li>
             ))}

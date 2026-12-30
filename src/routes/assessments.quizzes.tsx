@@ -5,6 +5,7 @@ import { CalendarClock, Check, Play, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { SubjectCodeTile } from '@/components/SubjectGlyph'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
+import { useToast } from '@/components/ui/Toast'
 import type { SubjectSlug } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
 import { requireStudentRoute } from '@/lib/guards'
@@ -37,6 +38,7 @@ function quizAnchorId(subject: string, topic: string): string {
 function TopicQuizzesPage() {
   const router = useRouter()
   const queryClient = useQueryClient()
+  const { toast } = useToast()
   const fetchCatalog = useServerFn(getQuizCatalogFn)
   const startQuiz = useServerFn(startPaperFn)
   const { data: result } = useSuspenseQuery({
@@ -58,6 +60,7 @@ function TopicQuizzesPage() {
     onSuccess: async (response, variables) => {
       if (!response.ok) {
         setError(response.error)
+        toast({ title: 'That quiz could not start', description: response.error, tone: 'error' })
         return
       }
       await queryClient.invalidateQueries({ queryKey: ['quiz-catalog'] })
@@ -67,7 +70,11 @@ function TopicQuizzesPage() {
         search: { subject: variables.subject, topic: variables.topic },
       })
     },
-    onError: () => setError('Could not start that quiz. Please try again.'),
+    onError: () => {
+      const message = 'Could not start that quiz. Please try again.'
+      setError(message)
+      toast({ title: 'That quiz could not start', description: message, tone: 'error' })
+    },
   })
 
   if (!result.ok) {

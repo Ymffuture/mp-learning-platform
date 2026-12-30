@@ -5,9 +5,11 @@ import { useForm } from '@tanstack/react-form'
 import { Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
+import { MathText } from '@/components/MathText'
 import { Button } from '@/components/ui/Button'
 import { CheckboxField, SelectField, TextAreaField, TextField } from '@/components/ui/Field'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
+import { useToast } from '@/components/ui/Toast'
 import { SUBJECTS, SUBJECT_BY_SLUG, type Grade, type SubjectSlug } from '@/lib/constants'
 import { fieldError, zodFieldError } from '@/lib/form'
 import { requireAdminRoute } from '@/lib/guards'
@@ -33,6 +35,7 @@ export const Route = createFileRoute('/admin/questions')({
 
 function AdminQuestionsPage() {
   const fetchQuestions = useServerFn(adminListQuestionsFn)
+  const { toast } = useToast()
   const { data: result } = useSuspenseQuery({ queryKey: ['admin-questions'], queryFn: () => fetchQuestions() })
   const [editing, setEditing] = useState<AdminQuestion | null | 'new'>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -85,7 +88,11 @@ function AdminQuestionsPage() {
           key={editing === 'new' ? 'new' : editing.id}
           question={editing === 'new' ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={(message) => { setEditing(null); setNotice(message) }}
+          onSaved={(message) => {
+            setEditing(null)
+            setNotice(message)
+            toast({ title: 'Question saved', description: message, tone: 'success' })
+          }}
         />
       )}
 
@@ -134,7 +141,7 @@ function AdminQuestionsPage() {
                   {visible.map((question) => (
                     <tr key={question.id}>
                       <td className="max-w-[420px]">
-                        <p className="line-clamp-2 text-sm font-medium text-navy">{question.prompt}</p>
+                        <MathText as="p" text={question.prompt} className="line-clamp-2 text-sm font-medium text-navy" />
                         <p className="mt-1 text-xs text-[#6a7f91]">{question.id.startsWith('q_custom_') ? 'Custom question' : 'Generated bank question'} · {question.options.length} options</p>
                       </td>
                       <td className="text-sm">
@@ -142,7 +149,11 @@ function AdminQuestionsPage() {
                         <span className="mt-0.5 block text-xs text-[#63798b]">{question.topic}</span>
                       </td>
                       <td className="max-w-[220px] text-sm">
-                        <span className="line-clamp-2 text-[#3f566a]">{question.options[question.correctIndex] ?? '—'}</span>
+                        {question.options[question.correctIndex] ? (
+                          <MathText text={question.options[question.correctIndex]!} className="line-clamp-2 text-[#3f566a]" />
+                        ) : (
+                          <span className="text-[#3f566a]">—</span>
+                        )}
                       </td>
                       <td>
                         <span className={question.active ? 'tag tag-teal' : 'tag tag-red'}>{question.active ? 'Active' : 'Inactive'}</span>
@@ -167,7 +178,7 @@ function AdminQuestionsPage() {
       </section>
 
       <p className="mt-6 text-xs leading-relaxed text-[#6b8091]">
-        Questions must use one of the official topics so they can be selected for topic quizzes and entrance papers. The correct answer is stored separately from the order learners see; options are shuffled per attempt when a paper is created.
+        Questions must use one of the official topics so they can be selected for topic quizzes, entrance papers and practice assignments. Write maths in plain notation (for example x^4 or x²) or as LaTeX inside $...$; it is typeset automatically for learners. The correct answer is stored separately from the order learners see; options are shuffled per attempt when a paper is created.
       </p>
     </PageShell>
   )

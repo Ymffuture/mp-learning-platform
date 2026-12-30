@@ -7,6 +7,7 @@ import { Analytics } from '@vercel/analytics/react'
 import { AppShell } from '@/components/layout/AppShell'
 import { MpMark } from '@/components/brand/MpLogo'
 import { Button } from '@/components/ui/Button'
+import { ToastProvider } from '@/components/ui/Toast'
 import appCss from '@/styles/app.css?url'
 
 type RouterContext = {
@@ -71,9 +72,11 @@ function RootApp() {
   const { queryClient } = Route.useRouteContext()
   return (
     <QueryClientProvider client={queryClient}>
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      <ToastProvider>
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      </ToastProvider>
     </QueryClientProvider>
   )
 }

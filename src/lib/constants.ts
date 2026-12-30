@@ -119,6 +119,11 @@ export const ASSESSMENT_RULES = {
   maxAttempts: 3,
 } as const
 
+export const ASSIGNMENT_RULES = {
+  questionsPerAssignment: 4,
+  optionsPerQuestion: 4,
+} as const
+
 export const SUBJECT_COMBINATIONS = [
   ['mathematics', 'physics'],
   ['mathematics', 'life-sciences'],

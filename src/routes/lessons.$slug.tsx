@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
-import { ArrowLeft, BookOpen, CheckCircle2, Clock, Download, MessageCircle } from 'lucide-react'
+import { ArrowLeft, BookOpen, CheckCircle2, Clock, Download, MessageCircle, NotebookPen } from 'lucide-react'
 import { MarkdownContent } from '@/components/MarkdownContent'
 import { SubjectCodeTile } from '@/components/SubjectGlyph'
 import { Button } from '@/components/ui/Button'
 import { Notice } from '@/components/ui/PageHeader'
+import { useToast } from '@/components/ui/Toast'
 import { SUBJECT_BY_SLUG, type SubjectSlug } from '@/lib/constants'
 import { formatDate } from '@/lib/format'
 import { requireStudentRoute } from '@/lib/guards'
@@ -30,6 +31,7 @@ export const Route = createFileRoute('/lessons/$slug')({
 function LessonPage() {
   const { slug } = Route.useParams()
   const queryClient = useQueryClient()
+  const { toast } = useToast()
   const fetchLesson = useServerFn(getLessonFn)
   const setComplete = useServerFn(setLessonCompleteFn)
   const { data: result } = useSuspenseQuery({
@@ -39,12 +41,26 @@ function LessonPage() {
 
   const mutation = useMutation({
     mutationFn: (payload: { lessonId: string; complete: boolean }) => setComplete({ data: payload }),
-    onSuccess: async () => {
+    onSuccess: async (response, variables) => {
+      if (!response.ok) {
+        toast({ title: 'Could not update progress', description: response.error, tone: 'error' })
+        return
+      }
+      toast({
+        title: variables.complete ? 'Lesson marked complete' : 'Lesson marked as not complete',
+        description: variables.complete
+          ? 'It now counts towards your dashboard progress.'
+          : 'You can mark it complete again whenever you are ready.',
+        tone: variables.complete ? 'success' : 'info',
+      })
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['lesson', slug] }),
         queryClient.invalidateQueries({ queryKey: ['lesson-library'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
       ])
+    },
+    onError: () => {
+      toast({ title: 'Could not update progress', description: 'Check your connection and try again.', tone: 'error' })
     },
   })
 
@@ -136,6 +152,10 @@ function LessonPage() {
               >
                 {lesson.completed ? 'Mark as not complete' : 'Mark lesson complete'}
               </Button>
+              <Link to="/assignments/$slug" params={{ slug: lesson.slug }} className="btn btn-secondary btn-block">
+                <span className="flex items-center gap-2"><NotebookPen size={15} aria-hidden="true" /> Practice assignment</span>
+                <span className="btn-chevron" aria-hidden="true">→</span>
+              </Link>
               <a href={`/api/notes/${lesson.slug}`} className="btn btn-secondary btn-block" download>
                 <span className="flex items-center gap-2"><Download size={15} aria-hidden="true" /> Download notes</span>
                 <span className="btn-chevron" aria-hidden="true">→</span>

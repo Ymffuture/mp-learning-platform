@@ -42,23 +42,45 @@ async function seedQuestions(db: Db): Promise<void> {
   }
 }
 
+function checkYourselfSection(content: string): string | null {
+  const match = content.match(/(## Check yourself\n)([\s\S]*?)(?=\n\n## |$)/)
+  return match ? match[2]!.trim() : null
+}
+
+function syncCheckYourself(existingContent: string, freshContent: string): string {
+  const freshSection = checkYourselfSection(freshContent)
+  if (!freshSection || !existingContent.includes('## Check yourself')) return existingContent
+  return existingContent.replace(/(## Check yourself\n)([\s\S]*?)(?=\n\n## |$)/, (_match, heading: string) => `${heading}${freshSection}`)
+}
+
 async function seedLessons(db: Db): Promise<Map<string, string>> {
-  const existing = await db.query<{ id: string; slug: string }>('SELECT id, slug FROM lessons')
-  const bySlug = new Map(existing.map((row) => [row.slug, row.id]))
+  const existing = await db.query<{ id: string; slug: string; content: string }>('SELECT id, slug, content FROM lessons')
+  const bySlug = new Map(existing.map((row) => [row.slug, row]))
+  const lessonIds = new Map<string, string>()
   let order = 1
   for (const blueprint of LESSON_BLUEPRINTS) {
     const slug = slugifyLesson(blueprint)
-    if (bySlug.has(slug)) continue
+    const freshContent = lessonToMarkdown(blueprint)
+    const current = bySlug.get(slug)
+    if (current) {
+      const synced = syncCheckYourself(current.content, freshContent)
+      if (synced !== current.content) {
+        await db.query(`UPDATE lessons SET content = $1, updated_at = now() WHERE id = $2`, [synced, current.id])
+      }
+      lessonIds.set(slug, current.id)
+      order += 1
+      continue
+    }
     const id = `les_${hashSeed(slug).toString(36)}`
     await db.query(
       `INSERT INTO lessons (id, subject, grade, topic, slug, title, summary, content, estimated_minutes, order_index, published)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true) ON CONFLICT (slug) DO NOTHING`,
-      [id, blueprint.subject, blueprint.grade, blueprint.topic, slug, blueprint.title, blueprint.summary, lessonToMarkdown(blueprint), blueprint.minutes, order],
+      [id, blueprint.subject, blueprint.grade, blueprint.topic, slug, blueprint.title, blueprint.summary, freshContent, blueprint.minutes, order],
     )
-    bySlug.set(slug, id)
+    lessonIds.set(slug, id)
     order += 1
   }
-  return bySlug
+  return lessonIds
 }
 
 async function createUser(

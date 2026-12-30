@@ -4,8 +4,10 @@ import { useServerFn } from '@tanstack/react-start'
 import { AlertTriangle, ArrowLeft, Check, ChevronLeft, Clock, Flag, LogOut, Send } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Wordmark } from '@/components/brand/MpLogo'
+import { MathText } from '@/components/MathText'
 import { Button } from '@/components/ui/Button'
 import { Notice } from '@/components/ui/PageHeader'
+import { useToast } from '@/components/ui/Toast'
 import { ASSESSMENT_RULES, SUBJECT_BY_SLUG } from '@/lib/constants'
 import { formatCountdown } from '@/lib/format'
 import { requireStudentRoute } from '@/lib/guards'
@@ -36,6 +38,7 @@ function PaperRunnerPage() {
   const { attemptId } = Route.useParams()
   const router = useRouter()
   const queryClient = useQueryClient()
+  const { toast } = useToast()
   const fetchPaper = useServerFn(getPaperFn)
   const submitAttempt = useServerFn(submitAttemptFn)
 
@@ -89,10 +92,24 @@ function PaperRunnerPage() {
         setSubmitError(response.error)
         setConfirmOpen(false)
         setAutoSubmitting(false)
+        toast({ title: 'Submission did not go through', description: response.error, tone: 'error' })
         return
       }
       submittedRef.current = true
       setConfirmOpen(false)
+      toast(
+        response.data.outcome === 'expired'
+          ? {
+              title: 'Time expired — paper submitted',
+              description: 'Your paper was closed automatically. Opening your result…',
+              tone: 'warning',
+            }
+          : {
+              title: 'Paper submitted',
+              description: 'Your answers were saved. Opening your result…',
+              tone: 'success',
+            },
+      )
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['results'] }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -103,9 +120,11 @@ function PaperRunnerPage() {
       await router.navigate({ to: '/assessments/results/$attemptId', params: { attemptId } })
     },
     onError: () => {
-      setSubmitError('Your paper could not be submitted. Check your connection and try again.')
+      const message = 'Your paper could not be submitted. Check your connection and try again.'
+      setSubmitError(message)
       setConfirmOpen(false)
       setAutoSubmitting(false)
+      toast({ title: 'Submission did not go through', description: message, tone: 'error' })
     },
   })
 
@@ -312,7 +331,7 @@ function PaperRunnerPage() {
             </div>
 
             <h2 id="question-heading" className="mt-6 text-balance font-display text-[1.3rem] font-semibold leading-snug text-navy sm:text-[1.5rem]">
-              {question.prompt}
+              <MathText text={question.prompt} />
             </h2>
 
             <div role="radiogroup" aria-labelledby="question-heading" className="mt-6 flex flex-col gap-3">
@@ -348,7 +367,7 @@ function PaperRunnerPage() {
                     >
                       {String.fromCharCode(65 + optionIndex)}
                     </span>
-                    <span className="min-w-0 flex-1 text-[0.98rem] leading-relaxed text-ink">{option}</span>
+                    <MathText text={option} className="min-w-0 flex-1 text-[0.98rem] leading-relaxed text-ink" />
                     <span
                       className={cn(
                         'mt-0.5 flex h-5 w-5 flex-none items-center justify-center border',

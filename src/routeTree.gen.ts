@@ -26,6 +26,8 @@ import { Route as AdminQuestionsRouteImport } from './routes/admin.questions'
 import { Route as AssessmentsIndexRouteImport } from './routes/assessments.index'
 import { Route as AssessmentsEntranceRouteImport } from './routes/assessments.entrance'
 import { Route as AssessmentsQuizzesRouteImport } from './routes/assessments.quizzes'
+import { Route as AssignmentsIndexRouteImport } from './routes/assignments.index'
+import { Route as AssignmentsSlugRouteImport } from './routes/assignments.$slug'
 import { Route as HelpContactRouteImport } from './routes/help.contact'
 import { Route as HelpFaqRouteImport } from './routes/help.faq'
 import { Route as HelpPrivacyRouteImport } from './routes/help.privacy'
@@ -125,6 +127,16 @@ const AssessmentsQuizzesRoute = AssessmentsQuizzesRouteImport.update({
   path: '/assessments/quizzes',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AssignmentsIndexRoute = AssignmentsIndexRouteImport.update({
+  id: '/assignments/',
+  path: '/assignments/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AssignmentsSlugRoute = AssignmentsSlugRouteImport.update({
+  id: '/assignments/$slug',
+  path: '/assignments/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HelpContactRoute = HelpContactRouteImport.update({
   id: '/help/contact',
   path: '/help/contact',
@@ -210,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/admin/questions': typeof AdminQuestionsRoute
   '/assessments/entrance': typeof AssessmentsEntranceRoute
   '/assessments/quizzes': typeof AssessmentsQuizzesRoute
+  '/assignments/$slug': typeof AssignmentsSlugRoute
   '/help/contact': typeof HelpContactRoute
   '/help/faq': typeof HelpFaqRoute
   '/help/privacy': typeof HelpPrivacyRoute
@@ -217,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/lessons/$slug': typeof LessonsSlugRoute
   '/subjects/$slug': typeof SubjectsSlugRoute
   '/assessments/': typeof AssessmentsIndexRoute
+  '/assignments/': typeof AssignmentsIndexRoute
   '/lessons/': typeof LessonsIndexRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
@@ -242,6 +256,7 @@ export interface FileRoutesByTo {
   '/admin/questions': typeof AdminQuestionsRoute
   '/assessments/entrance': typeof AssessmentsEntranceRoute
   '/assessments/quizzes': typeof AssessmentsQuizzesRoute
+  '/assignments/$slug': typeof AssignmentsSlugRoute
   '/help/contact': typeof HelpContactRoute
   '/help/faq': typeof HelpFaqRoute
   '/help/privacy': typeof HelpPrivacyRoute
@@ -249,6 +264,7 @@ export interface FileRoutesByTo {
   '/lessons/$slug': typeof LessonsSlugRoute
   '/subjects/$slug': typeof SubjectsSlugRoute
   '/assessments': typeof AssessmentsIndexRoute
+  '/assignments': typeof AssignmentsIndexRoute
   '/lessons': typeof LessonsIndexRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
@@ -275,6 +291,7 @@ export interface FileRoutesById {
   '/admin/questions': typeof AdminQuestionsRoute
   '/assessments/entrance': typeof AssessmentsEntranceRoute
   '/assessments/quizzes': typeof AssessmentsQuizzesRoute
+  '/assignments/$slug': typeof AssignmentsSlugRoute
   '/help/contact': typeof HelpContactRoute
   '/help/faq': typeof HelpFaqRoute
   '/help/privacy': typeof HelpPrivacyRoute
@@ -282,6 +299,7 @@ export interface FileRoutesById {
   '/lessons/$slug': typeof LessonsSlugRoute
   '/subjects/$slug': typeof SubjectsSlugRoute
   '/assessments/': typeof AssessmentsIndexRoute
+  '/assignments/': typeof AssignmentsIndexRoute
   '/lessons/': typeof LessonsIndexRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
@@ -309,6 +327,7 @@ export interface FileRouteTypes {
     | '/admin/questions'
     | '/assessments/entrance'
     | '/assessments/quizzes'
+    | '/assignments/$slug'
     | '/help/contact'
     | '/help/faq'
     | '/help/privacy'
@@ -316,6 +335,7 @@ export interface FileRouteTypes {
     | '/lessons/$slug'
     | '/subjects/$slug'
     | '/assessments/'
+    | '/assignments/'
     | '/lessons/'
     | '/api/documents/$id'
     | '/api/notes/$slug'
@@ -341,6 +361,7 @@ export interface FileRouteTypes {
     | '/admin/questions'
     | '/assessments/entrance'
     | '/assessments/quizzes'
+    | '/assignments/$slug'
     | '/help/contact'
     | '/help/faq'
     | '/help/privacy'
@@ -348,6 +369,7 @@ export interface FileRouteTypes {
     | '/lessons/$slug'
     | '/subjects/$slug'
     | '/assessments'
+    | '/assignments'
     | '/lessons'
     | '/api/documents/$id'
     | '/api/notes/$slug'
@@ -373,6 +395,7 @@ export interface FileRouteTypes {
     | '/admin/questions'
     | '/assessments/entrance'
     | '/assessments/quizzes'
+    | '/assignments/$slug'
     | '/help/contact'
     | '/help/faq'
     | '/help/privacy'
@@ -380,6 +403,7 @@ export interface FileRouteTypes {
     | '/lessons/$slug'
     | '/subjects/$slug'
     | '/assessments/'
+    | '/assignments/'
     | '/lessons/'
     | '/api/documents/$id'
     | '/api/notes/$slug'
@@ -406,6 +430,7 @@ export interface RootRouteChildren {
   AdminQuestionsRoute: typeof AdminQuestionsRoute
   AssessmentsEntranceRoute: typeof AssessmentsEntranceRoute
   AssessmentsQuizzesRoute: typeof AssessmentsQuizzesRoute
+  AssignmentsSlugRoute: typeof AssignmentsSlugRoute
   HelpContactRoute: typeof HelpContactRoute
   HelpFaqRoute: typeof HelpFaqRoute
   HelpPrivacyRoute: typeof HelpPrivacyRoute
@@ -413,6 +438,7 @@ export interface RootRouteChildren {
   LessonsSlugRoute: typeof LessonsSlugRoute
   SubjectsSlugRoute: typeof SubjectsSlugRoute
   AssessmentsIndexRoute: typeof AssessmentsIndexRoute
+  AssignmentsIndexRoute: typeof AssignmentsIndexRoute
   LessonsIndexRoute: typeof LessonsIndexRoute
   ApiDocumentsIdRoute: typeof ApiDocumentsIdRoute
   ApiNotesSlugRoute: typeof ApiNotesSlugRoute
@@ -543,6 +569,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AssessmentsQuizzesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/assignments/': {
+      id: '/assignments/'
+      path: '/assignments'
+      fullPath: '/assignments/'
+      preLoaderRoute: typeof AssignmentsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/assignments/$slug': {
+      id: '/assignments/$slug'
+      path: '/assignments/$slug'
+      fullPath: '/assignments/$slug'
+      preLoaderRoute: typeof AssignmentsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/help/contact': {
       id: '/help/contact'
       path: '/help/contact'
@@ -654,6 +694,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminQuestionsRoute: AdminQuestionsRoute,
   AssessmentsEntranceRoute: AssessmentsEntranceRoute,
   AssessmentsQuizzesRoute: AssessmentsQuizzesRoute,
+  AssignmentsSlugRoute: AssignmentsSlugRoute,
   HelpContactRoute: HelpContactRoute,
   HelpFaqRoute: HelpFaqRoute,
   HelpPrivacyRoute: HelpPrivacyRoute,
@@ -661,6 +702,7 @@ const rootRouteChildren: RootRouteChildren = {
   LessonsSlugRoute: LessonsSlugRoute,
   SubjectsSlugRoute: SubjectsSlugRoute,
   AssessmentsIndexRoute: AssessmentsIndexRoute,
+  AssignmentsIndexRoute: AssignmentsIndexRoute,
   LessonsIndexRoute: LessonsIndexRoute,
   ApiDocumentsIdRoute: ApiDocumentsIdRoute,
   ApiNotesSlugRoute: ApiNotesSlugRoute,

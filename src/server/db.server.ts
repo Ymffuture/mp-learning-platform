@@ -122,6 +122,18 @@ CREATE TABLE IF NOT EXISTS lesson_progress (
   PRIMARY KEY (user_id, lesson_id)
 );
 
+CREATE TABLE IF NOT EXISTS assignment_progress (
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lesson_id text NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  attempts integer NOT NULL DEFAULT 0,
+  best_score integer NOT NULL DEFAULT 0,
+  best_total integer NOT NULL DEFAULT 0,
+  last_score integer NOT NULL DEFAULT 0,
+  last_submitted_at timestamptz NOT NULL DEFAULT now(),
+  completed_at timestamptz,
+  PRIMARY KEY (user_id, lesson_id)
+);
+
 CREATE TABLE IF NOT EXISTS applications (
   id text PRIMARY KEY,
   user_id text NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
@@ -188,6 +200,20 @@ CREATE TABLE IF NOT EXISTS email_log (
   subject text NOT NULL,
   status text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
+);
+`
+
+const HOSTED_MIGRATIONS = `
+CREATE TABLE IF NOT EXISTS assignment_progress (
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lesson_id text NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+  attempts integer NOT NULL DEFAULT 0,
+  best_score integer NOT NULL DEFAULT 0,
+  best_total integer NOT NULL DEFAULT 0,
+  last_score integer NOT NULL DEFAULT 0,
+  last_submitted_at timestamptz NOT NULL DEFAULT now(),
+  completed_at timestamptz,
+  PRIMARY KEY (user_id, lesson_id)
 );
 `
 
@@ -276,6 +302,13 @@ export async function getDb(): Promise<Db> {
       // The hosted database schema is applied through Supabase, so only the embedded local engine bootstraps itself.
       if (isLocal) await db.exec(SCHEMA)
       await seedDatabase(db, { demoAccounts: isLocal && !process.env.VERCEL })
+      if (!isLocal) {
+        try {
+          await db.exec(HOSTED_MIGRATIONS)
+        } catch (error) {
+          console.error('[db] Could not ensure assignment_progress table:', error instanceof Error ? error.message : error)
+        }
+      }
       return db
     })().catch((error) => {
       globalStore.__mpDbPromise = undefined

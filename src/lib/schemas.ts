@@ -204,6 +204,15 @@ export const adminQuestionSchema = z.object({
 
 export const adminQuestionIdSchema = z.object({ id: z.string().min(1).max(120) })
 
+export const assignmentSlugSchema = z.object({ slug: z.string().min(2).max(200) })
+
+export const submitAssignmentSchema = z.object({
+  slug: z.string().min(2).max(200),
+  answers: z
+    .record(z.string().min(1).max(120), z.coerce.number().int().min(0).max(31))
+    .refine((value) => Object.keys(value).length <= 40, 'Too many answers were submitted.'),
+})
+
 export const sonaMessageSchema = z.object({
   message: z.string().trim().min(2, 'Ask a question first.').max(1200, 'Keep your question under 1200 characters.'),
   subject: z.union([subjectSlugSchema, z.literal('general')]).default('general'),

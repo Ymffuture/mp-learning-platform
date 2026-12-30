@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LogIn,
   LogOut,
+  NotebookPen,
   ReceiptText,
   ShieldCheck,
   Sparkles,
@@ -223,6 +224,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           />
 
           <NavRow to="/lessons" label="Lessons" icon={<BookOpen className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/lessons')} onNavigate={onNavigate} />
+          <NavRow to="/assignments" label="Assignments" icon={<NotebookPen className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/assignments')} onNavigate={onNavigate} />
           <NavRow to="/account/registration" label="Registration" icon={<UserPlus className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/registration')} onNavigate={onNavigate} />
           <NavRow to="/account/application" label="Application Status" icon={<FileCheck2 className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/application')} onNavigate={onNavigate} />
           <NavRow to="/account/payments" label="Payments" icon={<ReceiptText className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/payments')} onNavigate={onNavigate} />
