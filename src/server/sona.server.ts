@@ -2,16 +2,13 @@ import type { Grade, SubjectSlug } from '@/lib/constants'
 import { AppError } from '@/lib/errors'
 import { requireUser } from './auth.server'
 import { getDb } from './db.server'
-import { requestSonaReply } from './sona-ai.server'
 
 const RATE_LIMIT = 10
 const WINDOW_MS = 5 * 60 * 1000
 
-export type SonaReply = {
-  reply: string
-  mode: 'ai' | 'coach'
-  locked?: boolean
-}
+export type SonaPreparation =
+  | { locked: true; reply: string }
+  | { locked: false; systemPrompt: string; question: string; fallback: string }
 
 type CoachModule = {
   pattern: RegExp
@@ -141,12 +138,12 @@ function localCoach(message: string, subject: string, topic?: string, grade?: nu
   ].join('\n\n')
 }
 
-export async function askSona(input: {
+export async function prepareSona(input: {
   message: string
   subject: SubjectSlug | 'general'
   topic?: string
   grade?: Grade
-}): Promise<SonaReply> {
+}): Promise<SonaPreparation> {
   const user = await requireUser()
   const db = await getDb()
 
@@ -156,9 +153,8 @@ export async function askSona(input: {
   )
   if (active) {
     return {
-      reply: 'Sona is paused while you have an assessment open. Finish or submit your paper first, then come back and I will help you understand the topic.',
-      mode: 'coach',
       locked: true,
+      reply: 'Sona is paused while you have an assessment open. Finish or submit your paper first, then come back and I will help you understand the topic.',
     }
   }
 
@@ -183,8 +179,10 @@ export async function askSona(input: {
   // attempt check above already answers with Sona paused.
   const systemPrompt = `You are Sona, MP Academy's patient study coach for Grade ${grade} ${subjectLabel}${topicLine} (South African CAPS). Explain the idea first, then the method with numbered steps on separate lines, then ask one short check question. Reply in clear South African English, under 220 words, plain text only — no Markdown, tables or LaTeX. Never invent facts; if unsure, say what to check with your teacher.`
 
-  const reply = await requestSonaReply(systemPrompt, `Learner's question: ${input.message}`)
-  if (reply) return { reply, mode: 'ai' }
-
-  return { reply: localCoach(input.message, input.subject, input.topic, grade), mode: 'coach' }
+  return {
+    locked: false,
+    systemPrompt,
+    question: `Learner's question: ${input.message}`,
+    fallback: localCoach(input.message, input.subject, input.topic, grade),
+  }
 }

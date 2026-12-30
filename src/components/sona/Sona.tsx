@@ -6,9 +6,46 @@ import { Button } from '@/components/ui/Button'
 import { SUBJECT_SLUGS, type SubjectSlug } from '@/lib/constants'
 import { useHydrated } from '@/lib/useHydrated'
 import { getSessionFn } from '@/server/auth.functions'
-import { askSonaFn } from '@/server/sona.functions'
 
 type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; mode?: 'ai' | 'coach' }
+
+type SonaStreamEvent =
+  | { type: 'delta'; text: string }
+  | { type: 'reply'; mode: 'ai' | 'coach'; text: string }
+  | { type: 'done'; mode: 'ai' | 'coach' }
+
+async function readSonaStream(body: ReadableStream<Uint8Array>, onEvent: (event: SonaStreamEvent) => void) {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let boundary = buffer.indexOf('\n\n')
+      while (boundary !== -1) {
+        const frame = buffer.slice(0, boundary)
+        buffer = buffer.slice(boundary + 2)
+        const data = frame
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trimStart())
+          .join('\n')
+        if (data) {
+          try {
+            onEvent(JSON.parse(data) as SonaStreamEvent)
+          } catch {
+            // Ignore a frame that is not valid JSON rather than abandoning the reply.
+          }
+        }
+        boundary = buffer.indexOf('\n\n')
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
 
 const STARTERS = [
   'Explain photosynthesis in simple steps',
@@ -25,7 +62,6 @@ const WELCOME: ChatMessage = {
 
 function Sona() {
   const fetchSession = useServerFn(getSessionFn)
-  const askSona = useServerFn(askSonaFn)
   const { data: user } = useQuery({ queryKey: ['session'], queryFn: () => fetchSession(), staleTime: 0 })
 
   const hydrated = useHydrated()
@@ -33,6 +69,7 @@ function Sona() {
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME])
   const [input, setInput] = useState('')
   const [pending, setPending] = useState(false)
+  const [streamingId, setStreamingId] = useState<string | null>(null)
   const [subject, setSubject] = useState<SubjectSlug | 'general'>('general')
   const [mode, setMode] = useState<'ai' | 'coach' | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -81,27 +118,55 @@ function Sona() {
     if (!text || pending) return
     setError(null)
     setInput('')
-    const userMessage: ChatMessage = { id: `u-${Date.now()}`, role: 'user', content: text }
-    setMessages((current) => [...current, userMessage])
+    const assistantId = `a-${Date.now()}`
+    setMessages((current) => [...current, { id: `u-${Date.now()}`, role: 'user', content: text }])
     setPending(true)
+    setStreamingId(null)
     try {
-      const response = await askSona({ data: { message: text, subject } })
+      const response = await fetch('/api/sona', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, subject }),
+      })
       if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null
         setMessages((current) => [
           ...current,
-          { id: `a-${Date.now()}`, role: 'assistant', content: response.error },
+          {
+            id: assistantId,
+            role: 'assistant',
+            content: payload?.error ?? 'Sona could not reply just now. Please try again.',
+          },
         ])
         return
       }
-      setMode(response.data.mode)
-      setMessages((current) => [
-        ...current,
-        { id: `a-${Date.now()}`, role: 'assistant', content: response.data.reply, mode: response.data.mode },
-      ])
+      if (!response.body) throw new Error('Sona reply stream was empty.')
+      await readSonaStream(response.body, (event) => {
+        if (event.type === 'delta') {
+          setStreamingId((current) => current ?? assistantId)
+          setMessages((current) => {
+            if (current.some((message) => message.id === assistantId)) {
+              return current.map((message) =>
+                message.id === assistantId ? { ...message, content: message.content + event.text } : message,
+              )
+            }
+            return [...current, { id: assistantId, role: 'assistant', content: event.text, mode: 'ai' }]
+          })
+        } else if (event.type === 'reply') {
+          setMode(event.mode)
+          setMessages((current) => [
+            ...current,
+            { id: assistantId, role: 'assistant', content: event.text, mode: event.mode },
+          ])
+        } else {
+          setMode(event.mode)
+        }
+      })
     } catch {
       setError('Sona could not reply just now. Check your connection and try again.')
     } finally {
       setPending(false)
+      setStreamingId(null)
       window.setTimeout(() => inputRef.current?.focus(), 0)
     }
   }
@@ -179,6 +244,7 @@ function Sona() {
               role="log"
               aria-live="polite"
               aria-relevant="additions"
+              aria-busy={pending}
               aria-label="Conversation with Sona"
               className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-paper p-4"
             >
@@ -197,7 +263,15 @@ function Sona() {
                         {message.mode === 'ai' ? 'Sona · AI' : 'Sona'}
                       </p>
                     )}
-                    <p className="whitespace-pre-wrap break-words">{message.content}</p>
+                    <p className="whitespace-pre-wrap break-words">
+                      {message.content}
+                      {pending && message.id === streamingId && (
+                        <span
+                          aria-hidden="true"
+                          className="ml-0.5 inline-block h-[1em] w-[0.4em] translate-y-[0.15em] animate-pulse bg-teal"
+                        />
+                      )}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -220,13 +294,20 @@ function Sona() {
                 </div>
               )}
 
-              {pending && (
+              {pending && !streamingId && (
                 <div className="flex justify-start">
-                  <div className="border border-line bg-white px-3.5 py-3" role="status" aria-label="Sona is thinking">
-                    <span className="flex items-center gap-1.5">
+                  <div
+                    className="flex items-center gap-2.5 border border-line bg-white px-3.5 py-3"
+                    role="status"
+                    aria-label="Sona is thinking"
+                  >
+                    <span className="flex items-center gap-1.5" aria-hidden="true">
                       <span className="h-1.5 w-1.5 animate-pulse bg-teal" />
                       <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:150ms]" />
                       <span className="h-1.5 w-1.5 animate-pulse bg-teal [animation-delay:300ms]" />
+                    </span>
+                    <span className="text-[0.7rem] font-medium text-[#63798b]" aria-hidden="true">
+                      Sona is thinking…
                     </span>
                   </div>
                 </div>
@@ -270,7 +351,7 @@ function Sona() {
                 </Button>
               </div>
               <p className="mt-2 text-[0.66rem] leading-relaxed text-[#708596]">
-                Sona gives study guidance, not official marking. AI replies can take a minute or so. Sona is paused while any assessment is open. Enter sends · Shift + Enter adds a line.
+                Sona gives study guidance, not official marking. AI replies stream in as Sona writes them and can take a minute to start. Sona is paused while any assessment is open. Enter sends · Shift + Enter adds a line.
               </p>
             </form>
           </section>

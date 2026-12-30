@@ -23,6 +23,7 @@ import { Route as AdminApplicationsRouteImport } from './routes/admin.applicatio
 import { Route as AdminLessonsRouteImport } from './routes/admin.lessons'
 import { Route as AdminPaymentsRouteImport } from './routes/admin.payments'
 import { Route as AdminQuestionsRouteImport } from './routes/admin.questions'
+import { Route as ApiSonaRouteImport } from './routes/api.sona'
 import { Route as AssessmentsIndexRouteImport } from './routes/assessments.index'
 import { Route as AssessmentsEntranceRouteImport } from './routes/assessments.entrance'
 import { Route as AssessmentsQuizzesRouteImport } from './routes/assessments.quizzes'
@@ -110,6 +111,11 @@ const AdminPaymentsRoute = AdminPaymentsRouteImport.update({
 const AdminQuestionsRoute = AdminQuestionsRouteImport.update({
   id: '/admin/questions',
   path: '/admin/questions',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSonaRoute = ApiSonaRouteImport.update({
+  id: '/api/sona',
+  path: '/api/sona',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AssessmentsIndexRoute = AssessmentsIndexRouteImport.update({
@@ -220,6 +226,7 @@ export interface FileRoutesByFullPath {
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/questions': typeof AdminQuestionsRoute
+  '/api/sona': typeof ApiSonaRoute
   '/assessments/entrance': typeof AssessmentsEntranceRoute
   '/assessments/quizzes': typeof AssessmentsQuizzesRoute
   '/assignments/$slug': typeof AssignmentsSlugRoute
@@ -254,6 +261,7 @@ export interface FileRoutesByTo {
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/questions': typeof AdminQuestionsRoute
+  '/api/sona': typeof ApiSonaRoute
   '/assessments/entrance': typeof AssessmentsEntranceRoute
   '/assessments/quizzes': typeof AssessmentsQuizzesRoute
   '/assignments/$slug': typeof AssignmentsSlugRoute
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/questions': typeof AdminQuestionsRoute
+  '/api/sona': typeof ApiSonaRoute
   '/assessments/entrance': typeof AssessmentsEntranceRoute
   '/assessments/quizzes': typeof AssessmentsQuizzesRoute
   '/assignments/$slug': typeof AssignmentsSlugRoute
@@ -325,6 +334,7 @@ export interface FileRouteTypes {
     | '/admin/lessons'
     | '/admin/payments'
     | '/admin/questions'
+    | '/api/sona'
     | '/assessments/entrance'
     | '/assessments/quizzes'
     | '/assignments/$slug'
@@ -359,6 +369,7 @@ export interface FileRouteTypes {
     | '/admin/lessons'
     | '/admin/payments'
     | '/admin/questions'
+    | '/api/sona'
     | '/assessments/entrance'
     | '/assessments/quizzes'
     | '/assignments/$slug'
@@ -393,6 +404,7 @@ export interface FileRouteTypes {
     | '/admin/lessons'
     | '/admin/payments'
     | '/admin/questions'
+    | '/api/sona'
     | '/assessments/entrance'
     | '/assessments/quizzes'
     | '/assignments/$slug'
@@ -428,6 +440,7 @@ export interface RootRouteChildren {
   AdminLessonsRoute: typeof AdminLessonsRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
   AdminQuestionsRoute: typeof AdminQuestionsRoute
+  ApiSonaRoute: typeof ApiSonaRoute
   AssessmentsEntranceRoute: typeof AssessmentsEntranceRoute
   AssessmentsQuizzesRoute: typeof AssessmentsQuizzesRoute
   AssignmentsSlugRoute: typeof AssignmentsSlugRoute
@@ -546,6 +559,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/questions'
       fullPath: '/admin/questions'
       preLoaderRoute: typeof AdminQuestionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/sona': {
+      id: '/api/sona'
+      path: '/api/sona'
+      fullPath: '/api/sona'
+      preLoaderRoute: typeof ApiSonaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/assessments/': {
@@ -692,6 +712,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLessonsRoute: AdminLessonsRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,
   AdminQuestionsRoute: AdminQuestionsRoute,
+  ApiSonaRoute: ApiSonaRoute,
   AssessmentsEntranceRoute: AssessmentsEntranceRoute,
   AssessmentsQuizzesRoute: AssessmentsQuizzesRoute,
   AssignmentsSlugRoute: AssignmentsSlugRoute,
