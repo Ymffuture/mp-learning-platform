@@ -1,14 +1,16 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
 import { CheckCircle2, CreditCard, FileText, LockKeyhole, ShieldAlert, XCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/Button'
+import { TextField } from '@/components/ui/Field'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
-import { STATUS_LABELS, SUBJECT_BY_SLUG, formatZar, type ApplicationStatus } from '@/lib/constants'
+import { STATUS_LABELS, SUBJECT_BY_SLUG, formatZar, manualPaymentMethodLabel, paymentProviderLabel, type ApplicationStatus } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
 import { requireAdminRoute } from '@/lib/guards'
 import { adminListApplicationsFn, adminUpdateApplicationStatusFn } from '@/server/admin.functions'
+import { adminReviewManualPaymentFn } from '@/server/payment.functions'
 import type { AdminApplication } from '@/server/application.server'
 
 export const Route = createFileRoute('/admin/applications')({
@@ -46,10 +48,12 @@ function AdminApplicationsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'danger'; message: string } | null>(null)
+  const reviewRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
     setNote('')
     setFeedback(null)
+    if (selectedId) reviewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [selectedId])
 
   const mutation = useMutation({
@@ -122,7 +126,7 @@ function AdminApplicationsPage() {
       </div>
 
       {selected && (
-        <section className="panel-dark mt-6 overflow-hidden" aria-labelledby="review-heading">
+        <section ref={reviewRef} className="panel-dark mt-6 scroll-mt-20 overflow-hidden" aria-labelledby="review-heading">
           <div className="relative border-b border-white/12 p-5 sm:p-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
@@ -194,33 +198,7 @@ function AdminApplicationsPage() {
             </div>
 
             <div className="bg-paper p-5 sm:p-6">
-              <div className="border border-line bg-white p-4">
-                <p className="eyebrow flex items-center gap-2"><CreditCard size={14} aria-hidden="true" /> Payment</p>
-                {selected.payment ? (
-                  <>
-                    <p className="mt-2 font-display text-xl font-semibold text-navy">{formatZar(selected.payment.amount_cents / 100)}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <span className={selected.payment.status === 'paid' ? 'tag tag-teal' : selected.payment.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'}>
-                        {selected.payment.status === 'paid' && <CheckCircle2 size={12} aria-hidden="true" />}
-                        {selected.payment.status}
-                      </span>
-                      <span className="text-xs text-[#63798b]">{selected.payment.provider === 'stripe' ? 'Stripe' : 'Development'}</span>
-                    </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#63798b]">
-                      Created {formatDateTime(selected.payment.created_at)}
-                      {selected.payment.paid_at ? ` · Verified ${formatDateTime(selected.payment.paid_at)}` : ''}
-                    </p>
-                    {selected.payment.status !== 'paid' && (
-                      <p className="mt-3 flex items-start gap-2 border border-gold/50 bg-[#fdf5e4] p-2.5 text-xs leading-relaxed text-[#624913]">
-                        <LockKeyhole size={14} className="mt-0.5 flex-none" aria-hidden="true" />
-                        Payment is not verified. The application cannot move to Under review or Accepted yet.
-                      </p>
-                    )}
-                  </>
-                ) : (
-                  <p className="mt-2 border border-gold/50 bg-[#fdf5e4] p-3 text-xs leading-relaxed text-[#624913]">No payment record exists. The application cannot enter review yet.</p>
-                )}
-              </div>
+              <PaymentReviewCard key={selected.payment?.id ?? 'no-payment'} payment={selected.payment} />
 
               <div className="mt-4 border border-line bg-white p-4">
                 <p className="eyebrow flex items-center gap-2"><FileText size={14} aria-hidden="true" /> Supporting documents</p>
@@ -341,54 +319,106 @@ function AdminApplicationsPage() {
             <p className="mt-1 text-sm leading-relaxed text-[#52697c]">When a learner submits registration, their application will appear here for review.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="table-clean min-w-[900px]">
-              <thead>
-                <tr>
-                  <th>Applicant</th>
-                  <th>Programme</th>
-                  <th>Submitted</th>
-                  <th>Fee</th>
-                  <th>Payment</th>
-                  <th>Status</th>
-                  <th><span className="sr-only">Actions</span></th>
-                </tr>
-              </thead>
-              <tbody>
-                {applications.map((app) => (
-                  <tr key={app.id} className={selectedId === app.id ? 'bg-[#f1f8f6]' : undefined}>
-                    <td>
-                      <span className="block font-display text-sm font-semibold text-navy">
+          <>
+            <ul className="divide-y divide-mist md:hidden">
+              {applications.map((app) => (
+                <li key={app.id} className={`p-4 ${selectedId === app.id ? 'bg-[#f1f8f6]' : ''}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-display text-sm font-semibold text-navy">
                         {app.data ? `${app.data.firstName} ${app.data.lastName}` : 'Details unavailable'}
-                      </span>
-                      <span className="mt-0.5 block text-xs text-[#63798b]">{app.reference} · {app.applicantEmail}</span>
-                    </td>
-                    <td className="text-sm">
-                      {app.data ? app.data.subjectsChosen.map((slug) => SUBJECT_BY_SLUG[slug].shortName).join(' + ') : '—'}
-                      <span className="mt-0.5 block text-xs text-[#63798b]">Grade {app.userGrade} · {app.data?.academicYear ?? '—'}</span>
-                    </td>
-                    <td className="whitespace-nowrap text-sm">{formatDateTime(app.submittedAt)}</td>
-                    <td className="whitespace-nowrap text-sm font-medium">{app.amountDueCents ? formatZar(app.amountDueCents / 100) : '—'}</td>
-                    <td>
-                      <span className={app.payment?.status === 'paid' ? 'tag tag-teal' : app.payment?.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'}>
-                        {app.payment ? app.payment.status : 'none'}
-                      </span>
-                    </td>
-                    <td><span className={statusTagClass(app.status)}>{STATUS_LABELS[app.status as ApplicationStatus] ?? app.status}</span></td>
-                    <td className="text-right">
-                      <Button
-                        size="sm"
-                        variant={selectedId === app.id ? 'secondary' : 'primary'}
-                        onClick={() => setSelectedId(selectedId === app.id ? null : app.id)}
-                      >
-                        {selectedId === app.id ? 'Reviewing' : 'Review'}
-                      </Button>
-                    </td>
+                      </p>
+                      <p className="mt-0.5 break-words text-xs text-[#63798b]">{app.reference} · {app.applicantEmail}</p>
+                    </div>
+                    <span className={`${statusTagClass(app.status)} flex-none`}>{STATUS_LABELS[app.status as ApplicationStatus] ?? app.status}</span>
+                  </div>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                    <div className="min-w-0">
+                      <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Programme</dt>
+                      <dd className="mt-1 text-sm text-navy">
+                        {app.data ? app.data.subjectsChosen.map((slug) => SUBJECT_BY_SLUG[slug].shortName).join(' + ') : '—'}
+                        <span className="mt-0.5 block text-xs text-[#63798b]">Grade {app.userGrade} · {app.data?.academicYear ?? '—'}</span>
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Submitted</dt>
+                      <dd className="mt-1 text-sm text-navy">{formatDateTime(app.submittedAt)}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Fee</dt>
+                      <dd className="mt-1 text-sm font-medium text-navy">{app.amountDueCents ? formatZar(app.amountDueCents / 100) : '—'}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Payment</dt>
+                      <dd className="mt-1">
+                        <span className={app.payment?.status === 'paid' ? 'tag tag-teal' : app.payment?.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'}>
+                          {app.payment ? app.payment.status : 'none'}
+                        </span>
+                      </dd>
+                    </div>
+                  </dl>
+                  <Button
+                    block
+                    size="sm"
+                    className="mt-4"
+                    variant={selectedId === app.id ? 'secondary' : 'primary'}
+                    onClick={() => setSelectedId(selectedId === app.id ? null : app.id)}
+                  >
+                    {selectedId === app.id ? 'Close review' : 'Review application'}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="relative hidden overflow-x-auto md:block">
+              <table className="table-clean min-w-[900px]">
+                <thead>
+                  <tr>
+                    <th>Applicant</th>
+                    <th>Programme</th>
+                    <th>Submitted</th>
+                    <th>Fee</th>
+                    <th>Payment</th>
+                    <th>Status</th>
+                    <th><span className="sr-only">Actions</span></th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {applications.map((app) => (
+                    <tr key={app.id} className={selectedId === app.id ? 'bg-[#f1f8f6]' : undefined}>
+                      <td>
+                        <span className="block font-display text-sm font-semibold text-navy">
+                          {app.data ? `${app.data.firstName} ${app.data.lastName}` : 'Details unavailable'}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-[#63798b]">{app.reference} · {app.applicantEmail}</span>
+                      </td>
+                      <td className="text-sm">
+                        {app.data ? app.data.subjectsChosen.map((slug) => SUBJECT_BY_SLUG[slug].shortName).join(' + ') : '—'}
+                        <span className="mt-0.5 block text-xs text-[#63798b]">Grade {app.userGrade} · {app.data?.academicYear ?? '—'}</span>
+                      </td>
+                      <td className="whitespace-nowrap text-sm">{formatDateTime(app.submittedAt)}</td>
+                      <td className="whitespace-nowrap text-sm font-medium">{app.amountDueCents ? formatZar(app.amountDueCents / 100) : '—'}</td>
+                      <td>
+                        <span className={app.payment?.status === 'paid' ? 'tag tag-teal' : app.payment?.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'}>
+                          {app.payment ? app.payment.status : 'none'}
+                        </span>
+                      </td>
+                      <td><span className={statusTagClass(app.status)}>{STATUS_LABELS[app.status as ApplicationStatus] ?? app.status}</span></td>
+                      <td className="text-right">
+                        <Button
+                          size="sm"
+                          variant={selectedId === app.id ? 'secondary' : 'primary'}
+                          onClick={() => setSelectedId(selectedId === app.id ? null : app.id)}
+                        >
+                          {selectedId === app.id ? 'Reviewing' : 'Review'}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -396,6 +426,148 @@ function AdminApplicationsPage() {
         Admin access is verified on every request. Draft applications and unattached uploads are never shown here. Status changes are recorded in the applicant’s history and sent by email when email delivery is configured.
       </p>
     </PageShell>
+  )
+}
+
+function PaymentReviewCard({ payment }: { payment: AdminApplication['payment'] }) {
+  const queryClient = useQueryClient()
+  const reviewPayment = useServerFn(adminReviewManualPaymentFn)
+  const [approvalNote, setApprovalNote] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const mutation = useMutation({
+    mutationFn: (input: { paymentId: string; decision: 'approve' | 'reject'; note: string }) =>
+      reviewPayment({ data: input }),
+    onSuccess: async (response) => {
+      if (!response.ok) {
+        setError(response.error)
+        return
+      }
+      setError(null)
+      setApprovalNote('')
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-applications'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['application-status'] }),
+      ])
+    },
+    onError: () => setError('Could not review this payment. Check your connection and try again.'),
+  })
+
+  if (!payment) {
+    return (
+      <div className="border border-line bg-white p-4">
+        <p className="eyebrow flex items-center gap-2"><CreditCard size={14} aria-hidden="true" /> Payment</p>
+        <p className="mt-2 border border-gold/50 bg-[#fdf5e4] p-3 text-xs leading-relaxed text-[#624913]">No payment record exists. The application cannot enter review yet.</p>
+      </div>
+    )
+  }
+
+  const isManualPending = payment.provider === 'manual' && payment.status === 'pending'
+  const noteId = `application-payment-note-${payment.id}`
+
+  return (
+    <div className="border border-line bg-white p-4">
+      <p className="eyebrow flex items-center gap-2"><CreditCard size={14} aria-hidden="true" /> Payment</p>
+      <p className="mt-2 font-display text-xl font-semibold text-navy">{formatZar(payment.amount_cents / 100)}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <span className={payment.status === 'paid' ? 'tag tag-teal' : payment.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'}>
+          {payment.status === 'paid' && <CheckCircle2 size={12} aria-hidden="true" />}
+          {payment.status}
+        </span>
+        <span className="text-xs text-[#63798b]">{paymentProviderLabel(payment.provider, payment.manual_method)}</span>
+      </div>
+      <p className="mt-2 text-xs leading-relaxed text-[#63798b]">
+        Created {formatDateTime(payment.created_at)}
+        {payment.paid_at ? ` · Verified ${formatDateTime(payment.paid_at)}` : ''}
+      </p>
+
+      {payment.provider === 'manual' && (
+        <div className="mt-3 border-t border-mist pt-3">
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Reference submitted</dt>
+              <dd className="mt-0.5 break-words font-mono text-sm font-semibold text-navy">{payment.payment_reference || '—'}</dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Method</dt>
+              <dd className="mt-0.5 text-sm font-medium text-navy">{manualPaymentMethodLabel(payment.manual_method)}</dd>
+            </div>
+          </dl>
+          {payment.payer_note && (
+            <p className="mt-2 break-words border-l-2 border-line pl-2.5 text-xs leading-relaxed text-[#52697c]">
+              <span className="font-medium text-navy">Learner note:</span> {payment.payer_note}
+            </p>
+          )}
+        </div>
+      )}
+
+      {payment.provider === 'manual' && payment.reviewed_at && payment.status !== 'pending' && (
+        <p className="mt-2 text-xs leading-relaxed text-[#52697c]">
+          <span className="font-medium text-navy">{payment.status === 'paid' ? 'Approved' : 'Rejected'}</span>
+          {' '}{formatDateTime(payment.reviewed_at)}
+          {payment.reviewer_email ? ` by ${payment.reviewer_email}` : ''}
+          {payment.review_note ? ` — ${payment.review_note}` : ''}
+        </p>
+      )}
+
+      {isManualPending && (
+        <div className="mt-3 border-t border-mist pt-3">
+          <p className="text-xs leading-relaxed text-[#52697c]">
+            Confirm the money has been received against the reference above. Approving marks the payment paid and unlocks “Move to under review” below.
+          </p>
+          <TextField
+            id={noteId}
+            label="Approval note (optional)"
+            wrapperClassName="mt-3"
+            value={approvalNote}
+            maxLength={300}
+            placeholder="Bank statement reference, or reason for rejecting"
+            hint="Shown to the learner in their payment update email."
+            onChange={(event) => setApprovalNote(event.target.value)}
+          />
+          {error && <p className="field-error mt-2" role="alert">{error}</p>}
+          <div className="mt-3 flex flex-wrap gap-2.5">
+            <Button
+              size="sm"
+              loading={mutation.isPending && mutation.variables?.decision === 'approve'}
+              disabled={mutation.isPending || !payment.payment_reference}
+              onClick={() => {
+                setError(null)
+                mutation.mutate({ paymentId: payment.id, decision: 'approve', note: approvalNote })
+              }}
+            >
+              Approve payment
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={mutation.isPending && mutation.variables?.decision === 'reject'}
+              disabled={mutation.isPending}
+              onClick={() => {
+                setError(null)
+                mutation.mutate({ paymentId: payment.id, decision: 'reject', note: approvalNote })
+              }}
+            >
+              Reject
+            </Button>
+          </div>
+          {!payment.payment_reference && (
+            <p className="mt-2 text-xs leading-relaxed text-[#8c1d17]">This payment has no matching reference and cannot be approved.</p>
+          )}
+        </div>
+      )}
+
+      {payment.status !== 'paid' && (
+        <p className="mt-3 flex items-start gap-2 border border-gold/50 bg-[#fdf5e4] p-2.5 text-xs leading-relaxed text-[#624913]">
+          <LockKeyhole size={14} className="mt-0.5 flex-none" aria-hidden="true" />
+          {isManualPending
+            ? 'Payment is not verified. Approve it above first — the application cannot move to Under review or Accepted until it is paid.'
+            : 'Payment is not verified. The application cannot move to Under review or Accepted yet.'}
+        </p>
+      )}
+    </div>
   )
 }
 

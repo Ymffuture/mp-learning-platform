@@ -132,7 +132,35 @@ function AdminQuestionsPage() {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <ul className="divide-y divide-mist md:hidden">
+              {visible.map((question) => (
+                <li key={question.id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <MathText as="p" text={question.prompt} className="text-sm font-medium text-navy" />
+                      <p className="mt-1 text-xs text-[#6a7f91]">
+                        {question.id.startsWith('q_custom_') ? 'Custom question' : 'Generated bank question'} · {question.options.length} options
+                      </p>
+                    </div>
+                    <span className={`${question.active ? 'tag tag-teal' : 'tag tag-red'} flex-none`}>{question.active ? 'Active' : 'Inactive'}</span>
+                  </div>
+                  <p className="mt-3 text-xs text-[#63798b]">
+                    {SUBJECT_BY_SLUG[question.subject].shortName} · Grade {question.grade} · {question.topic}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#3f566a]">
+                    <span className="font-medium text-navy">Correct answer:</span>{' '}
+                    {question.options[question.correctIndex] ? (
+                      <MathText text={question.options[question.correctIndex]!} />
+                    ) : (
+                      '—'
+                    )}
+                  </p>
+                  <Button block size="sm" variant="secondary" className="mt-3" onClick={() => { setEditing(question); setNotice(null) }}>Edit</Button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="relative hidden overflow-x-auto md:block">
               <table className="table-clean min-w-[980px]">
                 <thead>
                   <tr><th>Question</th><th>Pool</th><th>Correct answer</th><th>Status</th><th><span className="sr-only">Action</span></th></tr>

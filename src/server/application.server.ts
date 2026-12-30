@@ -33,6 +33,13 @@ type PaymentRow = {
   currency: string
   status: 'pending' | 'paid' | 'failed' | 'cancelled'
   provider: string | null
+  manual_method: string | null
+  payment_reference: string | null
+  payer_note: string | null
+  review_note: string | null
+  reviewed_by: string | null
+  reviewed_at: string | Date | null
+  reviewer_email?: string | null
   paid_at: string | Date | null
   created_at: string | Date
 }
@@ -385,7 +392,9 @@ export async function adminListApplications(): Promise<{ applications: AdminAppl
       console.error('[admin] Could not decrypt application', row.id, error)
     }
     const payment = await db.one<PaymentRow>(
-      `SELECT * FROM payments WHERE application_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      `SELECT p.*, r.email AS reviewer_email
+       FROM payments p LEFT JOIN users r ON r.id = p.reviewed_by
+       WHERE p.application_id = $1 ORDER BY p.created_at DESC LIMIT 1`,
       [row.id],
     )
     applications.push({

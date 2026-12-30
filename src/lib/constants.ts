@@ -154,6 +154,13 @@ export function manualPaymentMethodLabel(value: string | null | undefined): stri
   return MANUAL_PAYMENT_METHODS.find((method) => method.value === value)?.label ?? 'Bank transfer, PayShap or cash'
 }
 
+export function paymentProviderLabel(provider: string | null | undefined, manualMethod?: string | null): string {
+  if (provider === 'stripe') return 'Stripe Checkout'
+  if (provider === 'development') return 'Development simulator'
+  if (provider === 'manual') return manualPaymentMethodLabel(manualMethod)
+  return 'Payment provider'
+}
+
 export const BANK_PAYMENT_DETAILS = {
   accountHolder: 'KGOMOTSO LEONARD NKOSI',
   bankName: 'GoTyme Bank',

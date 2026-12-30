@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { TextField } from '@/components/ui/Field'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
-import { STATUS_LABELS, SUBJECT_BY_SLUG, formatZar, manualPaymentMethodLabel, type ApplicationStatus } from '@/lib/constants'
+import { STATUS_LABELS, SUBJECT_BY_SLUG, formatZar, manualPaymentMethodLabel, paymentProviderLabel, type ApplicationStatus } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
 import { requireAdminRoute } from '@/lib/guards'
 import { adminListPaymentsFn, adminReviewManualPaymentFn } from '@/server/payment.functions'
@@ -97,66 +97,117 @@ function AdminPaymentsPage() {
             <p className="mt-1 text-sm leading-relaxed text-[#52697c]">Payment records appear here as soon as a learner starts a payment for a submitted application.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="table-clean min-w-[960px]">
-              <thead>
-                <tr>
-                  <th>Created</th>
-                  <th>Applicant</th>
-                  <th>Subjects</th>
-                  <th>Amount</th>
-                  <th>Method</th>
-                  <th>Application</th>
-                  <th>Payment</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((payment) => (
-                  <tr key={payment.id}>
-                    <td className="whitespace-nowrap text-sm">
-                      {formatDateTime(payment.createdAt)}
-                      {payment.paidAt && <span className="mt-0.5 block text-xs text-[#63798b]">Paid {formatDateTime(payment.paidAt)}</span>}
-                    </td>
-                    <td className="text-sm">{payment.applicantEmail}</td>
-                    <td className="text-sm">{payment.subjects.map((slug) => SUBJECT_BY_SLUG[slug].shortName).join(' + ')}</td>
-                    <td className="whitespace-nowrap font-display text-sm font-semibold text-navy">{formatZar(payment.amountCents / 100)}</td>
-                    <td className="text-sm">
-                      {payment.provider === 'stripe'
-                        ? 'Stripe Checkout'
-                        : payment.provider === 'development'
-                          ? 'Development simulator'
-                          : payment.provider === 'manual'
-                            ? manualPaymentMethodLabel(payment.manualMethod)
-                            : 'Provider'}
-                      {payment.provider === 'manual' && payment.paymentReference && (
-                        <span className="mt-0.5 block font-mono text-xs text-[#63798b]">Ref {payment.paymentReference}</span>
-                      )}
-                      {payment.provider === 'manual' && payment.payerNote && (
-                        <span className="mt-0.5 block max-w-[240px] whitespace-normal text-xs text-[#63798b]">{payment.payerNote}</span>
-                      )}
-                    </td>
-                    <td>
-                      <span className="tag">{STATUS_LABELS[payment.applicationStatus as ApplicationStatus] ?? payment.applicationStatus}</span>
-                    </td>
-                    <td>
-                      <span className={payment.status === 'paid' ? 'tag tag-teal' : payment.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'}>
-                        {payment.status === 'paid' && <CheckCircle2 size={12} aria-hidden="true" />}
-                        {payment.status}
-                      </span>
-                      {payment.provider === 'manual' && (payment.reviewedAt || payment.reviewNote) && (
-                        <span className="mt-1 block max-w-[240px] whitespace-normal text-xs text-[#63798b]">
-                          {payment.status === 'paid' ? 'Approved' : 'Rejected'}
-                          {payment.reviewedAt ? ` ${formatDateTime(payment.reviewedAt)}` : ''}
-                          {payment.reviewerEmail ? ` by ${payment.reviewerEmail}` : ''}
-                          {payment.reviewNote ? ` — ${payment.reviewNote}` : ''}
-                        </span>
-                      )}
-                    </td>
+          <>
+            <ul className="divide-y divide-mist md:hidden">
+              {payments.map((payment) => (
+                <li key={payment.id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-display text-sm font-semibold text-navy">{formatZar(payment.amountCents / 100)}</p>
+                      <p className="mt-0.5 break-words text-xs text-[#63798b]">{payment.applicantEmail}</p>
+                    </div>
+                    <span className={`${payment.status === 'paid' ? 'tag tag-teal' : payment.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'} flex-none`}>
+                      {payment.status === 'paid' && <CheckCircle2 size={12} aria-hidden="true" />}
+                      {payment.status}
+                    </span>
+                  </div>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+                    <div className="min-w-0">
+                      <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Method</dt>
+                      <dd className="mt-1 break-words text-sm text-navy">
+                        {paymentProviderLabel(payment.provider, payment.manualMethod)}
+                        {payment.provider === 'manual' && payment.paymentReference && (
+                          <span className="mt-0.5 block break-words font-mono text-xs text-[#63798b]">Ref {payment.paymentReference}</span>
+                        )}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Subjects</dt>
+                      <dd className="mt-1 text-sm text-navy">{payment.subjects.map((slug) => SUBJECT_BY_SLUG[slug].shortName).join(' + ')}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Created</dt>
+                      <dd className="mt-1 text-sm text-navy">{formatDateTime(payment.createdAt)}</dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-[#6b8092]">Application</dt>
+                      <dd className="mt-1">
+                        <span className="tag">{STATUS_LABELS[payment.applicationStatus as ApplicationStatus] ?? payment.applicationStatus}</span>
+                      </dd>
+                    </div>
+                  </dl>
+                  {payment.provider === 'manual' && payment.payerNote && (
+                    <p className="mt-2 break-words border-l-2 border-line pl-2.5 text-xs leading-relaxed text-[#52697c]">
+                      <span className="font-medium text-navy">Learner note:</span> {payment.payerNote}
+                    </p>
+                  )}
+                  {payment.provider === 'manual' && (payment.reviewedAt || payment.reviewNote) && (
+                    <p className="mt-2 text-xs leading-relaxed text-[#63798b]">
+                      {payment.status === 'paid' ? 'Approved' : 'Rejected'}
+                      {payment.reviewedAt ? ` ${formatDateTime(payment.reviewedAt)}` : ''}
+                      {payment.reviewerEmail ? ` by ${payment.reviewerEmail}` : ''}
+                      {payment.reviewNote ? ` — ${payment.reviewNote}` : ''}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+
+            <div className="relative hidden overflow-x-auto md:block">
+              <table className="table-clean min-w-[960px]">
+                <thead>
+                  <tr>
+                    <th>Created</th>
+                    <th>Applicant</th>
+                    <th>Subjects</th>
+                    <th>Amount</th>
+                    <th>Method</th>
+                    <th>Application</th>
+                    <th>Payment</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {payments.map((payment) => (
+                    <tr key={payment.id}>
+                      <td className="whitespace-nowrap text-sm">
+                        {formatDateTime(payment.createdAt)}
+                        {payment.paidAt && <span className="mt-0.5 block text-xs text-[#63798b]">Paid {formatDateTime(payment.paidAt)}</span>}
+                      </td>
+                      <td className="text-sm">{payment.applicantEmail}</td>
+                      <td className="text-sm">{payment.subjects.map((slug) => SUBJECT_BY_SLUG[slug].shortName).join(' + ')}</td>
+                      <td className="whitespace-nowrap font-display text-sm font-semibold text-navy">{formatZar(payment.amountCents / 100)}</td>
+                      <td className="text-sm">
+                        {paymentProviderLabel(payment.provider, payment.manualMethod)}
+                        {payment.provider === 'manual' && payment.paymentReference && (
+                          <span className="mt-0.5 block font-mono text-xs text-[#63798b]">Ref {payment.paymentReference}</span>
+                        )}
+                        {payment.provider === 'manual' && payment.payerNote && (
+                          <span className="mt-0.5 block max-w-[240px] whitespace-normal text-xs text-[#63798b]">{payment.payerNote}</span>
+                        )}
+                      </td>
+                      <td>
+                        <span className="tag">{STATUS_LABELS[payment.applicationStatus as ApplicationStatus] ?? payment.applicationStatus}</span>
+                      </td>
+                      <td>
+                        <span className={payment.status === 'paid' ? 'tag tag-teal' : payment.status === 'pending' ? 'tag tag-gold' : 'tag tag-red'}>
+                          {payment.status === 'paid' && <CheckCircle2 size={12} aria-hidden="true" />}
+                          {payment.status}
+                        </span>
+                        {payment.provider === 'manual' && (payment.reviewedAt || payment.reviewNote) && (
+                          <span className="mt-1 block max-w-[240px] whitespace-normal text-xs text-[#63798b]">
+                            {payment.status === 'paid' ? 'Approved' : 'Rejected'}
+                            {payment.reviewedAt ? ` ${formatDateTime(payment.reviewedAt)}` : ''}
+                            {payment.reviewerEmail ? ` by ${payment.reviewerEmail}` : ''}
+                            {payment.reviewNote ? ` — ${payment.reviewNote}` : ''}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 

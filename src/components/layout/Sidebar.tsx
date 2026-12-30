@@ -139,7 +139,6 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const [hydrated, setHydrated] = useState(false)
   useEffect(() => { setHydrated(true) }, [])
   const user = hydrated ? session : undefined
-  console.log('[v0] sidebar', { hydrated, session: session?.email ?? null })
 
   const signOutMutation = useMutation({
     mutationFn: () => signOut(),
