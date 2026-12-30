@@ -78,7 +78,7 @@ function RegisterPage() {
         eyebrow="One last step"
         title="Check your inbox to activate your account."
         asideTitle="Your first waypoint is almost unlocked."
-        asideText="Once your email is verified, you can choose your two entrance subjects and sit your first 20-minute paper whenever you are ready."
+        asideText="Once your email is verified, you can choose one subject or a pair and sit your first 20-minute entrance paper whenever you are ready."
         asidePoints={[
           'Verification links expire after 24 hours',
           'Your account stays inactive until your email is confirmed',
@@ -129,7 +129,7 @@ function RegisterPage() {
       asidePoints={[
         'Lessons and notes written for your grade',
         'Topic quizzes with worked feedback after you submit',
-        'Two entrance papers unlock the registration process',
+          'An entrance paper in your chosen subject unlocks registration',
       ]}
     >
       {serverError && (

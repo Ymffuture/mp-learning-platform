@@ -4,18 +4,18 @@ import { Check } from 'lucide-react'
 const steps = [
   {
     number: '01',
-    label: 'Choose two subjects',
-    detail: 'Mathematics + Physics, or mix in Life Sciences. Your pair locks when the first paper starts.',
+    label: 'Choose your subject',
+    detail: 'Study one subject on its own, or add a second for the pair. Your choice locks when the first paper starts.',
   },
   {
     number: '02',
-    label: 'Pass both papers',
+    label: 'Pass your paper',
     detail: '10 questions · 20 minutes each · 13/20 (65%) to pass. Results are immediate.',
   },
   {
     number: '03',
     label: 'Unlock registration',
-    detail: 'Complete your application, upload documents and pay R680 for the pair.',
+    detail: 'Complete your application, upload documents and pay from R340 for one subject.',
   },
 ]
 

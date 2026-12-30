@@ -74,7 +74,7 @@ function ApplicationStatusPage() {
           description={
             isDraft
               ? 'Continue where you left off. Your draft is saved to your account and will only be reviewed once you submit it and your payment is verified.'
-              : 'Once you pass two entrance papers, you can complete registration and submit your application. After that, this page tracks every step.'
+              : 'Once you pass an entrance paper for the subject you want to study, you can complete registration and submit your application. After that, this page tracks every step.'
           }
         />
         <div className="mt-8">
@@ -83,7 +83,7 @@ function ApplicationStatusPage() {
             description={
               isDraft
                 ? 'Your saved answers and uploaded documents will be restored in the registration wizard.'
-                : 'Registration unlocks after passing entrance papers in two subjects. If you have already passed, open registration to begin.'
+                : 'Registration unlocks after passing the entrance paper for the subject you want to study. If you have already passed, open registration to begin.'
             }
             action={
               <div className="flex flex-wrap gap-3">

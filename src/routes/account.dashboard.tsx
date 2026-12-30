@@ -52,7 +52,7 @@ function DashboardPage() {
   const data = result.data
   const name = data.user.email.split('@')[0]?.replace(/[._-]+/g, ' ') ?? 'learner'
   const displayName = name.charAt(0).toUpperCase() + name.slice(1)
-  const entranceComplete = data.entrance.passedSubjects.length >= 2
+  const entranceComplete = data.entrance.passedSubjects.length >= 1
   const inProgress = data.recent.find((item) => item.status === 'in_progress')
   const nextLesson = data.lessons.next[0]
   const lessonProgress = data.lessons.totalForGrade ? Math.round((data.lessons.completedCount / data.lessons.totalForGrade) * 100) : 0
@@ -92,8 +92,14 @@ function DashboardPage() {
       <div className="mt-7 grid gap-px border border-line bg-line sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCell
           label="Entrance papers passed"
-          value={`${Math.min(2, data.entrance.passedSubjects.length)}/2`}
-          note={entranceComplete ? 'Registration unlocked' : 'Pass two to unlock registration'}
+          value={String(data.entrance.passedSubjects.length)}
+          note={
+            entranceComplete
+              ? 'Registration unlocked'
+              : data.entrance.choice?.length === 1
+                ? 'Pass your chosen paper to unlock registration'
+                : 'Pass one chosen paper to unlock registration'
+          }
           icon={<ClipboardCheck size={18} aria-hidden="true" />}
           tone={entranceComplete ? 'teal' : 'navy'}
         />
@@ -125,7 +131,7 @@ function DashboardPage() {
                 ? 'Payment pending'
                 : data.enrolment.canRegister
                   ? 'Ready when you are'
-                  : 'Pass two entrance papers first'
+                  : 'Pass an entrance paper first'
           }
           icon={<FileText size={18} aria-hidden="true" />}
           tone={entranceComplete ? 'teal' : 'navy'}
@@ -138,7 +144,7 @@ function DashboardPage() {
             <div className="flex flex-col gap-3 border-b border-line p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
               <div>
                 <p className="eyebrow">Entrance assessment</p>
-                <h2 id="entrance-heading" className="mt-1 text-xl font-semibold">Your two-paper route</h2>
+                <h2 id="entrance-heading" className="mt-1 text-xl font-semibold">Your entrance route</h2>
               </div>
               <Link to="/assessments/entrance" className="btn btn-secondary btn-sm flex-none">
                 <span>Open entrance hub</span>
@@ -149,10 +155,10 @@ function DashboardPage() {
             {!data.entrance.choice ? (
               <div className="p-5 sm:p-6">
                 <p className="text-sm leading-relaxed text-[#4f6679]">
-                  You have not chosen your two entrance subjects yet. Choose any two from Mathematics, Physics and Life Sciences — your selection locks when you start the first paper.
+                  You have not chosen your entrance subjects yet. Choose one subject to study on its own, or a pair from Mathematics, Physics and Life Sciences — your selection locks when you start the first paper.
                 </p>
                 <Link to="/assessments/entrance" className="btn btn-primary mt-5">
-                  <span>Choose your two subjects</span>
+                  <span>Choose your subject</span>
                   <span className="btn-chevron" aria-hidden="true">→</span>
                 </Link>
               </div>
@@ -198,11 +204,15 @@ function DashboardPage() {
               <div className="border-t border-teal/25 bg-[#eef8f6] p-5 sm:px-6">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="font-display text-sm font-semibold text-teal-deep">Both entrance papers passed — registration is unlocked</p>
+                    <p className="font-display text-sm font-semibold text-teal-deep">
+                      {data.entrance.passedSubjects.length === 1
+                        ? `${SUBJECT_BY_SLUG[data.entrance.passedSubjects[0]!].name} passed — registration is unlocked`
+                        : 'Both entrance papers passed — registration is unlocked'}
+                    </p>
                     <p className="mt-1 text-xs leading-relaxed text-[#456174]">
                       {data.enrolment.applicationSubmitted
                         ? 'Your application has been submitted. Track its progress under Application Status.'
-                        : 'Complete the six-step application and choose how many subjects you will take.'}
+                        : 'Complete the six-step application and choose the subject or subjects you will study.'}
                     </p>
                   </div>
                   <Link
@@ -407,7 +417,7 @@ function DashboardPage() {
                   </Link>
                 ) : (
                   <div className="border border-line bg-paper p-4 text-xs leading-relaxed text-[#5c7285]">
-                    Registration unlocks once you pass entrance papers in two subjects. You currently have {data.entrance.passedSubjects.length} of 2.
+                    Registration unlocks once you pass an entrance paper for the subject you want to study. You have {data.entrance.passedSubjects.length} entrance paper{data.entrance.passedSubjects.length === 1 ? '' : 's'} passed so far.
                   </div>
                 )}
               </div>

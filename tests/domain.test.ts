@@ -154,10 +154,11 @@ describe('pricing and registration gates', () => {
     expect(() => priceForSubjects(['mathematics', 'physics', 'life-sciences'])).toThrow(/one subject or a pair/i)
   })
 
-  it('unlocks registration only after passing two entrance subjects', () => {
+  it('unlocks registration once an entrance paper is passed', () => {
+    expect(canSubmitApplication({ passedSubjects: ['mathematics'], hasExistingSubmittedApplication: false }).allowed).toBe(true)
     expect(canSubmitApplication({ passedSubjects: ['mathematics', 'physics'], hasExistingSubmittedApplication: false }).allowed).toBe(true)
-    expect(canSubmitApplication({ passedSubjects: ['mathematics'], hasExistingSubmittedApplication: false }).allowed).toBe(false)
-    expect(canSubmitApplication({ passedSubjects: ['mathematics', 'physics'], hasExistingSubmittedApplication: true }).allowed).toBe(false)
+    expect(canSubmitApplication({ passedSubjects: [], hasExistingSubmittedApplication: false }).allowed).toBe(false)
+    expect(canSubmitApplication({ passedSubjects: ['mathematics'], hasExistingSubmittedApplication: true }).allowed).toBe(false)
   })
 
   it('requires verified payment and valid transitions before a decision', () => {

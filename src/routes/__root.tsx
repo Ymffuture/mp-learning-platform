@@ -30,7 +30,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
       { property: 'og:title', content: 'MP Academy | Find your route to university' },
       {
         property: 'og:description',
-        content: 'Grade-specific lessons, topic quizzes and a two-paper entrance assessment for Mathematics, Physics and Life Sciences.',
+        content: 'Grade-specific lessons, topic quizzes and an entrance assessment for Mathematics, Physics and Life Sciences — study one subject or a pair.',
       },
       { property: 'og:type', content: 'website' },
       { property: 'og:locale', content: 'en_ZA' },

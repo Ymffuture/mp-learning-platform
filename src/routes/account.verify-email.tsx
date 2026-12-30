@@ -85,7 +85,7 @@ function VerifyEmailPage() {
             <div>
               <p className="font-display font-semibold text-navy">Welcome to MP Academy, {state.email}</p>
               <p className="mt-1.5 text-sm leading-relaxed text-[#40586c]">
-                Your email address is confirmed and you are now signed in. Your next step is to choose two entrance subjects.
+                Your email address is confirmed and you are now signed in. Your next step is to choose the subject — or pair — you want to study.
               </p>
             </div>
           </div>

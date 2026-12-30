@@ -89,7 +89,7 @@ export async function getRegistrationState(): Promise<RegistrationState> {
   const db = await getDb()
   const passedSubjects = await passedSubjectsFor(db, user.id)
   const base: RegistrationState = {
-    eligible: passedSubjects.length >= 2,
+    eligible: passedSubjects.length >= 1,
     passedSubjects,
     grade: user.grade,
     userEmail: user.email,
@@ -127,8 +127,8 @@ export async function saveApplicationDraft(input: { data: Record<string, unknown
   const user = await requireStudent()
   const db = await getDb()
   const passedSubjects = await passedSubjectsFor(db, user.id)
-  if (passedSubjects.length < 2) {
-    throw new AppError('REGISTRATION_LOCKED', 'Registration unlocks after you pass entrance papers in two subjects.')
+  if (passedSubjects.length < 1) {
+    throw new AppError('REGISTRATION_LOCKED', 'Registration unlocks after you pass an entrance paper for the subject you want to study.')
   }
   let serialised: string
   try {
@@ -197,8 +197,8 @@ export async function submitApplication(input: ApplicationData): Promise<{ appli
   }
 
   const passedSubjects = await passedSubjectsFor(db, user.id)
-  if (passedSubjects.length < 2) {
-    throw new AppError('REGISTRATION_LOCKED', 'Registration unlocks after you pass entrance papers in two subjects.')
+  if (passedSubjects.length < 1) {
+    throw new AppError('REGISTRATION_LOCKED', 'Registration unlocks after you pass an entrance paper for the subject you want to study.')
   }
   if (!data.subjectsChosen.every((subject) => passedSubjects.includes(subject))) {
     throw new AppError('SUBJECT_NOT_PASSED', 'You can only enrol for subjects in which you have passed the entrance paper.')

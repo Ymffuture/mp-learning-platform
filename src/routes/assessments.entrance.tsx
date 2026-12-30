@@ -14,7 +14,7 @@ export const Route = createFileRoute('/assessments/entrance')({
   head: () => ({
     meta: [
       { title: 'Entrance Assessment | MP Academy' },
-      { name: 'description', content: 'Choose two subjects and pass two 20-minute entrance papers to unlock registration.' },
+      { name: 'description', content: 'Choose one subject or a pair, then pass a 20-minute entrance paper for each to unlock registration.' },
     ],
   }),
   beforeLoad: requireStudentRoute,
@@ -41,8 +41,8 @@ function EntrancePage() {
   const [error, setError] = useState<string | null>(null)
 
   const startEntranceMutation = useMutation({
-    mutationFn: async (subjects: [SubjectSlug, SubjectSlug]) => {
-      return startEntrance({ data: { subjects, firstSubject: subjects[0] } })
+    mutationFn: async (subjects: SubjectSlug[]) => {
+      return startEntrance({ data: { subjects, firstSubject: subjects[0]! } })
     },
     onSuccess: async (response, subjects) => {
       if (!response.ok) {
@@ -94,10 +94,10 @@ function EntrancePage() {
     <PageShell>
       <PageHeader
         eyebrow="Assessments · Entrance"
-        title="Two subjects. Two papers. One clear next step."
+        title="One subject or a pair. One clear next step."
         description={
           <>
-            Your entrance papers confirm that you are ready for your chosen Grade {overview.grade} programme. Each paper has 10 questions, takes 20 minutes and is worth 20 marks. Score at least 13 to pass.
+            Take a single subject on its own, or add a second for the pair price. Each entrance paper confirms that you are ready for Grade {overview.grade}: 10 questions, 20 minutes, 20 marks. Score at least 13 to pass.
           </>
         }
       />
@@ -113,14 +113,14 @@ function EntrancePage() {
           <div className="panel">
             <div className="border-b border-line p-6 sm:p-8">
               <p className="eyebrow">Step 1 of 2</p>
-              <h2 id="choose-subjects-heading" className="mt-2 text-2xl font-semibold">Choose your two subjects</h2>
+              <h2 id="choose-subjects-heading" className="mt-2 text-2xl font-semibold">Choose your subject or pair</h2>
               <p className="mt-3 max-w-2xl text-[0.95rem] leading-relaxed text-[#52697c]">
-                Pick two of the three subjects. Your choice locks as soon as you start your first paper. Select a subject to add it, then select it again to remove it.
+                Pick one subject if you want to study it on its own, or add a second to take the pair. Your choice locks as soon as you start your first paper. Select a subject to add it, then select it again to remove it.
               </p>
             </div>
 
             <fieldset className="p-6 sm:p-8">
-              <legend className="sr-only">Choose two entrance subjects</legend>
+              <legend className="sr-only">Choose one or two entrance subjects</legend>
               <div className="grid gap-4 md:grid-cols-3">
                 {SUBJECTS.map((subject) => {
                   const active = selected.includes(subject.slug)
@@ -165,28 +165,34 @@ function EntrancePage() {
                 <div>
                   <p className="text-sm font-semibold text-navy">
                     {selected.length === 0 && 'No subjects selected yet'}
-                    {selected.length === 1 && `${SUBJECT_BY_SLUG[selected[0]!].name} selected — choose one more`}
+                    {selected.length === 1 && `${SUBJECT_BY_SLUG[selected[0]!].name} selected — start now, or add a second subject`}
                     {selected.length === 2 && `${SUBJECT_BY_SLUG[selected[0]!].name} + ${SUBJECT_BY_SLUG[selected[1]!].name} selected`}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#62788a]">
                     {selected.length === 2
                       ? `Your first paper will be ${SUBJECT_BY_SLUG[selected[0]!].name}. Deselect and reselect to change the order.`
-                      : 'You can change your selection until you start the first paper.'}
+                      : selected.length === 1
+                        ? `You can study ${SUBJECT_BY_SLUG[selected[0]!].name} on its own and register for it once you pass. Add a second subject for the pair price.`
+                        : 'You can choose one subject or two, and change your selection until you start the first paper.'}
                   </p>
                 </div>
                 <button
                   type="button"
                   className="btn btn-primary btn-lg w-full sm:w-auto"
-                  disabled={selected.length !== 2 || busy}
+                  disabled={selected.length < 1 || busy}
                   onClick={() => {
-                    if (selected.length === 2) {
+                    if (selected.length >= 1) {
                       setError(null)
-                      startEntranceMutation.mutate([selected[0]!, selected[1]!])
+                      startEntranceMutation.mutate(selected.slice(0, 2))
                     }
                   }}
                 >
                   <span className="flex-1">
-                    {startEntranceMutation.isPending ? 'Preparing your paper…' : 'Lock choice and start first paper'}
+                    {startEntranceMutation.isPending
+                      ? 'Preparing your paper…'
+                      : selected.length === 2
+                        ? 'Lock choice and start first paper'
+                        : 'Lock choice and start paper'}
                   </span>
                   <span className="btn-chevron" aria-hidden="true">→</span>
                 </button>
@@ -214,12 +220,12 @@ function EntrancePage() {
         <section className="mt-9" aria-labelledby="papers-heading">
           <div className="flex flex-col gap-4 border border-line bg-white p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
             <div>
-              <p className="eyebrow">Your locked combination</p>
+              <p className="eyebrow">Your chosen subjects</p>
               <h2 id="papers-heading" className="mt-2 text-2xl font-semibold">
                 {overview.choice.map((slug) => SUBJECT_BY_SLUG[slug].name).join(' + ')}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#52697c]">
-                Chosen {overview.chosenAt ? formatDateTime(overview.chosenAt) : 'earlier'}. This combination is locked for all entrance attempts.
+                Chosen {overview.chosenAt ? formatDateTime(overview.chosenAt) : 'earlier'}. Your choice is locked for all entrance attempts.
               </p>
             </div>
             <div className="flex items-center gap-2 border border-line bg-paper px-4 py-3 text-sm text-[#42596c]">
@@ -228,11 +234,11 @@ function EntrancePage() {
             </div>
           </div>
 
-          {overview.passedSubjects.length >= 2 && (
+          {overview.canRegister && (
             <div className="mt-6">
               <Notice
                 tone="success"
-                title="Both entrance papers passed — registration is unlocked"
+                title={`${overview.passedSubjects.map((slug) => SUBJECT_BY_SLUG[slug].name).join(' and ')} passed — registration is unlocked`}
                 action={
                   <Link to="/account/registration" className="btn btn-primary btn-sm">
                     <span>Start registration</span>
@@ -240,12 +246,14 @@ function EntrancePage() {
                   </Link>
                 }
               >
-                You passed {overview.passedSubjects.map((slug) => SUBJECT_BY_SLUG[slug].name).join(' and ')}. Your programme is ready for your application.
+                {overview.passedSubjects.length === 1
+                  ? `You passed your entrance paper. You can register to study ${SUBJECT_BY_SLUG[overview.passedSubjects[0]!].name} on its own.`
+                  : `You passed ${overview.passedSubjects.map((slug) => SUBJECT_BY_SLUG[slug].name).join(' and ')}. Your programme is ready for your application.`}
               </Notice>
             </div>
           )}
 
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
+          <div className={`mt-6 grid gap-6${overview.papers.length > 1 ? ' md:grid-cols-2' : ''}`}>
             {overview.papers.map((paper) => {
               const subject = SUBJECT_BY_SLUG[paper.subject]
               const { decision } = paper

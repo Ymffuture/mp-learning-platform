@@ -12,7 +12,7 @@ export const Route = createFileRoute('/')({
       {
         name: 'description',
         content:
-          'A guided CAPS learning path for Mathematics, Physics and Life Sciences. Grade-specific lessons, topic quizzes and a two-paper entrance assessment that unlocks registration.',
+          'A guided CAPS learning path for Mathematics, Physics and Life Sciences. Grade-specific lessons, topic quizzes and a single-subject or pair entrance assessment that unlocks registration.',
       },
     ],
   }),
@@ -22,8 +22,8 @@ export const Route = createFileRoute('/')({
 const journeySteps = [
   {
     label: 'Step 01',
-    title: 'Choose your pair',
-    body: 'Pick two of the three subjects. Your combination locks when you open your first entrance paper, so your route stays clear.',
+    title: 'Choose your subject',
+    body: 'Pick one subject to study on its own, or add a second to take the pair. Your choice locks when you open your first entrance paper, so your route stays clear.',
     accent: 'border-t-blue',
     note: 'Mathematics, Physics or Life Sciences',
   },
@@ -37,9 +37,9 @@ const journeySteps = [
   {
     label: 'Step 03',
     title: 'Unlock registration',
-    body: 'Pass both papers, complete the six-step application, upload your supporting documents and pay the programme fee. Track every step from your dashboard.',
+    body: 'Pass your entrance paper, complete the six-step application, upload your supporting documents and pay the programme fee. Track every step from your dashboard.',
     accent: 'border-t-teal',
-    note: 'R680 for Mathematics + Physics, or R640 for Physics + Life Sciences',
+    note: 'From R340 for one subject, or R640 for a pair',
   },
 ]
 
@@ -75,7 +75,7 @@ function HomePage() {
                 </span>
               </h1>
               <p className="mt-7 max-w-xl text-pretty text-lg leading-relaxed text-[#42596c] sm:text-[1.12rem]">
-                A guided learning pathway in Mathematics, Physics and Life Sciences. Build the habits that earn marks, prove your readiness with two entrance papers, and unlock your application — one waypoint at a time.
+                A guided learning pathway in Mathematics, Physics and Life Sciences. Build the habits that earn marks, prove your readiness with an entrance paper in the subject you choose, and unlock your application — one waypoint at a time.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -302,7 +302,7 @@ function HomePage() {
                 Ready to plot your route?
               </h2>
               <p className="mt-4 text-pretty text-[1.05rem] leading-relaxed text-[#52697c]">
-                Create your account, choose two subjects and sit your first entrance paper when you are ready. The route starts wherever you are.
+                Create your account, choose one subject or a pair, and sit your first entrance paper when you are ready. The route starts wherever you are.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">

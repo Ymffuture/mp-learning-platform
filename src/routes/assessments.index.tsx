@@ -20,8 +20,8 @@ const cards = [
     title: 'Entrance Assessment',
     eyebrow: 'Unlock registration',
     icon: ClipboardCheck,
-    body: 'Choose two subjects and write one 20-minute paper per subject. Each paper has 10 questions and is worth 20 marks.',
-    points: ['13/20 (65%) passes a paper', 'One attempt per subject at a time', 'Pass both papers to unlock registration'],
+    body: 'Choose one subject to study on its own, or a pair. Write one 20-minute paper per subject — each has 10 questions and is worth 20 marks.',
+    points: ['13/20 (65%) passes a paper', 'One attempt per subject at a time', 'Pass your chosen papers to unlock registration'],
     to: '/assessments/entrance',
     cta: 'Go to entrance assessment',
   },
@@ -55,7 +55,7 @@ function AssessmentsHub() {
       <PageHeader
         eyebrow="Assessments"
         title="Test your footing before the climb."
-        description="Assessment at MP Academy is here to guide you, not to catch you out. Start with two entrance papers, keep learning with topic quizzes, and always know exactly where you stand."
+        description="Assessment at MP Academy is here to guide you, not to catch you out. Start with your entrance paper, keep learning with topic quizzes, and always know exactly where you stand."
       />
 
       <div className="mt-10 grid gap-6 lg:grid-cols-3">

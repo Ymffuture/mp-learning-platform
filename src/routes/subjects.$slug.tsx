@@ -237,7 +237,7 @@ function SubjectPage() {
               <p className="eyebrow">Fees for this subject</p>
               <h2 className="mt-2 text-3xl font-semibold">{formatZar(subject.priceZar)} as a single subject.</h2>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#52697c]">
-                You only pay after passing two entrance papers and submitting your registration. If you passed {subject.name} and one other subject, you can enrol for {subject.shortName} alone or take the pair for less.
+                You only pay after passing the {subject.name} entrance paper and submitting your registration. Study {subject.shortName} on its own, or add a second subject and take the pair for less.
               </p>
               <ul className="mt-5 divide-y divide-mist border-y border-line">
                 {pairs.map(({ other, price }) => (

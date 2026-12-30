@@ -177,7 +177,7 @@ function RegistrationPage() {
         <PageHeader
           eyebrow="Registration"
           title="Registration is still locked."
-          description="You need to pass entrance papers in two subjects before you can register. You currently have passes in: none yet."
+          description="You need to pass an entrance paper in a subject you want to study before you can register. You currently have passes in: none yet."
         />
         <div className="mt-8 max-w-2xl">
           <Notice
@@ -191,8 +191,8 @@ function RegistrationPage() {
             }
           >
             <ol className="mt-2 list-decimal space-y-1.5 pl-5">
-              <li>Choose two of Mathematics, Physics and Life Sciences.</li>
-              <li>Pass both 20-minute entrance papers with at least 13/20 each.</li>
+              <li>Choose one subject from Mathematics, Physics and Life Sciences — or a pair if you want to study two.</li>
+              <li>Pass the 20-minute entrance paper for the subject you want to study with at least 13/20.</li>
               <li>Come back here to complete your six-step registration and pay your programme fee.</li>
             </ol>
           </Notice>
@@ -440,7 +440,9 @@ function RegistrationWizard({ state }: { state: RegistrationState }) {
           <div>
             <p className="font-display text-sm font-semibold text-navy">Eligibility confirmed</p>
             <p className="mt-0.5 text-sm text-[#456174]">
-              You passed {state.passedSubjects.map((slug) => SUBJECT_BY_SLUG[slug].name).join(' and ')}. You may enrol for one or both of these subjects.
+              {state.passedSubjects.length === 1
+                ? `You passed ${SUBJECT_BY_SLUG[state.passedSubjects[0]!].name}. You can enrol for it on its own.`
+                : `You passed ${state.passedSubjects.map((slug) => SUBJECT_BY_SLUG[slug].name).join(' and ')}. You may enrol for one or both of these subjects.`}
             </p>
           </div>
         </div>
@@ -742,7 +744,11 @@ function RegistrationWizard({ state }: { state: RegistrationState }) {
                         })}
                       </div>
                       {showError(field.state) && <p className="field-error" role="alert">{showError(field.state)}</p>}
-                      <p className="field-hint">Choose one subject or both. Both your passed subjects are already on your record, so you can add the second one before you submit.</p>
+                      <p className="field-hint">
+                        {state.passedSubjects.length === 1
+                          ? `You can take ${SUBJECT_BY_SLUG[state.passedSubjects[0]!].name} on its own — the single-subject fee applies.`
+                          : 'Choose the subject you want to study on its own, or select both to take the pair for less.'}
+                      </p>
                     </fieldset>
                   )
                 }}

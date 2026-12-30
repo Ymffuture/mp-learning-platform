@@ -192,7 +192,7 @@ export function getRetakeDecision(attempts: readonly AttemptRecord[], nowInput: 
 export function priceForSubjects(input: readonly string[]): number {
   const subjects = [...new Set(input)]
   if (subjects.length !== input.length) {
-    throw new DomainError('DUPLICATE_SUBJECT', 'Choose two different subjects.')
+    throw new DomainError('DUPLICATE_SUBJECT', 'Choose different subjects.')
   }
   if (subjects.length < 1 || subjects.length > 2) {
     throw new DomainError('INVALID_SUBJECT_COUNT', 'Choose one subject or a pair of two subjects.')
@@ -221,12 +221,10 @@ export function canSubmitApplication(input: {
   passedSubjects: readonly SubjectSlug[]
   hasExistingSubmittedApplication: boolean
 }): { allowed: boolean; message: string } {
-  const required: SubjectSlug[] = ['mathematics', 'physics', 'life-sciences']
-  const hasTwo = input.passedSubjects.filter((s) => required.includes(s)).length >= 2
-  if (!hasTwo) {
+  if (input.passedSubjects.length < 1) {
     return {
       allowed: false,
-      message: 'Registration unlocks after you pass entrance papers in two subjects.',
+      message: 'Registration unlocks after you pass an entrance paper for the subject you want to study.',
     }
   }
   if (input.hasExistingSubmittedApplication) {

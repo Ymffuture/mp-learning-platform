@@ -295,7 +295,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ) : (
           <div>
             <p className="font-display text-sm font-semibold text-white">Ready to find your route?</p>
-            <p className="mt-1 text-xs leading-relaxed text-white/60">Start with two entrance papers and unlock registration.</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/60">Choose one subject or a pair, pass your entrance paper and unlock registration.</p>
             <Link
               to="/account/register"
               onClick={onNavigate}

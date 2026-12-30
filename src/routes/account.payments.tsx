@@ -370,7 +370,7 @@ function PaymentsPage() {
           <p className="eyebrow">Fee guide</p>
           <h2 id="fees-heading" className="mt-1 text-2xl font-semibold">Single subjects and pairs</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#52697c]">
-            Pass two entrance papers and choose one or both of those passed subjects for your programme. Pair fees save up to R60 compared with taking two subjects separately.
+            Pass the entrance paper for the subject you want to study — or for both if you chose a pair — and select one or both of those passed subjects for your programme. Pair fees save up to R60 compared with taking two subjects separately.
           </p>
         </div>
         <div className="mt-5 grid gap-5 md:grid-cols-2">

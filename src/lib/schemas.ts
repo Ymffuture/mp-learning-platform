@@ -56,10 +56,18 @@ export const verifyEmailSchema = z.object({
 
 export const subjectSlugSchema = z.enum(SUBJECT_SLUGS)
 
-export const entranceStartSchema = z.object({
-  subjects: z.tuple([subjectSlugSchema, subjectSlugSchema]),
-  firstSubject: subjectSlugSchema,
-})
+export const entranceStartSchema = z
+  .object({
+    subjects: z
+      .array(subjectSlugSchema)
+      .min(1, 'Choose at least one subject.')
+      .max(2, 'Choose no more than two subjects.')
+      .refine((items) => new Set(items).size === items.length, 'Choose different subjects.'),
+    firstSubject: subjectSlugSchema,
+  })
+  .refine((value) => value.subjects.includes(value.firstSubject), {
+    message: 'Your first paper must be one of your chosen subjects.',
+  })
 
 export const startPaperSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('entrance'), subject: subjectSlugSchema }),
@@ -137,7 +145,7 @@ export const applicationDataSchema = z.object({
     .array(subjectSlugSchema)
     .min(1, 'Choose at least one subject for your programme.')
     .max(2, 'Choose no more than two subjects.')
-    .refine((items) => new Set(items).size === items.length, 'Choose two different subjects.'),
+    .refine((items) => new Set(items).size === items.length, 'Choose each subject only once.'),
   academicYear: z.coerce
     .number()
     .int()

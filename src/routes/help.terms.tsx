@@ -37,9 +37,9 @@ Retakes: 24 hours after a score of 50–64%; 31 days after a score below 50% or 
 
 ## 4. Registration and fees
 
-Registration unlocks only after two entrance papers are passed. You choose one or both of the passed subjects for your programme. Fees are calculated on the server from your submitted application: single subjects cost between R340 and R370; pairs cost between R640 and R680. Fees are once-off amounts in South African rand.
+Registration unlocks once you pass an entrance paper for a subject you chose. You may enrol for one subject on its own, or for both subjects if you passed both. Fees are calculated on the server from your submitted application: single subjects cost between R340 and R370; pairs cost between R640 and R680. Fees are once-off amounts in South African rand.
 
-Your application is reviewed only after payment has been verified. Payment is confirmed only by a signed notification from the payment provider whose amount, currency and provider details match the payment record. At least two subjects cannot be enrolled without passing; you may not register for a subject you have not passed.
+Your application is reviewed only after payment has been verified. Payment is confirmed only by a signed notification from the payment provider whose amount, currency and provider details match the payment record. No more than two subjects may be enrolled, and you may not register for a subject you have not passed.
 
 ## 5. Application decisions
 

@@ -257,23 +257,28 @@ export async function getEntranceOverview(): Promise<EntranceOverview> {
     chosenAt: choiceRow ? toIso(choiceRow.chosen_at) : null,
     papers,
     passedSubjects,
-    canRegister: passedSubjects.length >= 2,
+    canRegister: passedSubjects.length >= 1,
     hasSubmittedApplication: Boolean(application && application.status !== 'draft'),
     hasAccount: true,
   }
 }
 
 export async function startEntrance(input: {
-  subjects: [SubjectSlug, SubjectSlug]
+  subjects: SubjectSlug[]
   firstSubject: SubjectSlug
 }): Promise<{ attemptId: string }> {
   const user = await requireStudent()
   if (user.role !== 'student') throw new AppError('STUDENT_ONLY', 'Only students can sit entrance assessments.')
   const db = await getDb()
-  const [first, second] = input.subjects
-  if (first === second) throw new AppError('INVALID_PAIR', 'Choose two different subjects.')
-  if (input.firstSubject !== first && input.firstSubject !== second) {
-    throw new AppError('INVALID_PAIR', 'Your first paper must be one of your two chosen subjects.')
+  const requested = [...new Set(input.subjects)]
+  if (requested.length < 1 || requested.length > 2) {
+    throw new AppError('INVALID_SUBJECTS', 'Choose one subject, or a pair of two different subjects.')
+  }
+  if (!requested.every((subject) => SUBJECT_SLUGS.includes(subject))) {
+    throw new AppError('UNKNOWN_SUBJECT', 'One of the chosen subjects is not offered.')
+  }
+  if (!requested.includes(input.firstSubject)) {
+    throw new AppError('INVALID_SUBJECTS', 'Your first paper must be one of your chosen subjects.')
   }
 
   const existing = await db.one<{ subjects: unknown }>(
@@ -281,26 +286,23 @@ export async function startEntrance(input: {
     [user.id],
   )
   const existingSubjects = existing ? parseJson<SubjectSlug[]>(existing.subjects, []).slice().sort() : null
-  const requestedSubjects = [first, second].slice().sort()
+  const requestedSubjects = requested.slice().sort()
   if (existingSubjects && existingSubjects.join(',') !== requestedSubjects.join(',')) {
     throw new AppError(
       'CHOICE_LOCKED',
-      'Your subject choice is locked. You can only continue with the two subjects you selected first.',
+      'Your subject choice is locked. You can only continue with the subjects you selected first.',
     )
   }
   if (!existingSubjects) {
     await db.query(
       `INSERT INTO entrance_choices (user_id, subjects) VALUES ($1, $2::jsonb) ON CONFLICT (user_id) DO NOTHING`,
-      [user.id, JSON.stringify([first, second])],
+      [user.id, JSON.stringify(requested)],
     )
   }
   const locked = await db.one<{ subjects: unknown }>(`SELECT subjects FROM entrance_choices WHERE user_id = $1`, [user.id])
   const lockedSubjects = parseJson<SubjectSlug[]>(locked?.subjects, [])
-  if (lockedSubjects.join(',') !== [first, second].join(',')) {
-    const lockedSet = [...lockedSubjects].sort().join(',')
-    if (lockedSet !== requestedSubjects.join(',')) {
-      throw new AppError('CHOICE_LOCKED', 'Your subject choice is locked to your first pair of subjects.')
-    }
+  if (lockedSubjects.slice().sort().join(',') !== requestedSubjects.join(',')) {
+    throw new AppError('CHOICE_LOCKED', 'Your subject choice is locked to the subjects you selected first.')
   }
   return startPaperInternal(db, user, 'entrance', input.firstSubject, null)
 }
@@ -319,7 +321,7 @@ export async function startPaper(input: {
     const choice = await db.one<{ subjects: unknown }>(`SELECT subjects FROM entrance_choices WHERE user_id = $1`, [user.id])
     const subjects = parseJson<SubjectSlug[]>(choice?.subjects, [])
     if (!choice || !subjects.includes(input.subject)) {
-      throw new AppError('NO_CHOICE', 'Choose your two entrance subjects first.')
+      throw new AppError('NO_CHOICE', 'Choose your entrance subject first.')
     }
     return startPaperInternal(db, user, 'entrance', input.subject, null)
   }
@@ -716,7 +718,7 @@ export async function getDashboardData(): Promise<DashboardData> {
       passed: row.status === 'submitted' && isPassing(row.score ?? 0, row.max_score),
     })),
     enrolment: {
-      canRegister: passedSubjects.length >= 2,
+      canRegister: passedSubjects.length >= 1,
       applicationStatus: application?.status ?? null,
       applicationSubmitted: Boolean(application && application.status !== 'draft'),
       paymentStatus: payment?.status ?? null,

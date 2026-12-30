@@ -17,8 +17,8 @@ const FAQS: Array<{ q: string; a: string[] }> = [
   {
     q: 'How does the entrance assessment work?',
     a: [
-      'Choose two of the three subjects: Mathematics, Physics and Life Sciences. Each subject has one entrance paper with 10 multiple-choice questions, worth 2 marks each (20 marks in total). You have 20 minutes per paper, and the timer starts as soon as you open it.',
-      'A score of 13/20 (65%) passes that paper. You need to pass both of your chosen papers to unlock registration. Your subject choice locks when you open your first paper and stays locked for all entrance attempts.',
+      'Choose one subject to study on its own, or a pair, from Mathematics, Physics and Life Sciences. Each subject has one entrance paper with 10 multiple-choice questions, worth 2 marks each (20 marks in total). You have 20 minutes per paper, and the timer starts as soon as you open it.',
+      'A score of 13/20 (65%) passes that paper. You need to pass the entrance paper for the subject you want to study to unlock registration — if you chose a pair, you need to pass both. Your subject choice locks when you open your first paper and stays locked for all entrance attempts.',
       'Every paper is drawn only from your own grade’s question bank. Questions are selected at random and answer options are shuffled for each attempt. Entrance papers never reveal correct answers, selected answers or explanations — only your score and pass status.',
     ],
   },
@@ -26,7 +26,7 @@ const FAQS: Array<{ q: string; a: string[] }> = [
     q: 'What happens if I do not pass an entrance paper?',
     a: [
       'You can rewrite the paper after a waiting period. If you scored 50–64% (10–12 out of 20), your rewrite opens 24 hours after you submitted. If you scored below 50%, or your paper expired without being submitted, your rewrite opens 31 days after the submission or expiry time.',
-      'You get a maximum of three attempts per paper. A passed paper is locked in and does not need to be rewritten. If only one of your two papers is passed, you only need to rewrite the other one.',
+      'You get a maximum of three attempts per paper. A passed paper is locked in and does not need to be rewritten. If only one of your two chosen papers is passed, you only need to rewrite the other one.',
       'An unsubmitted paper that runs out of time counts as 0 out of 20. The countdown continues even if you close the page, so submit before the timer reaches zero.',
     ],
   },
@@ -41,8 +41,8 @@ const FAQS: Array<{ q: string; a: string[] }> = [
   {
     q: 'When can I register, and what does registration involve?',
     a: [
-      'Registration unlocks only after you pass entrance papers in two subjects. It is a six-step application: personal details, contact details, parent or guardian details, school and academic record, programme choice, and supporting documents plus your declaration.',
-      'In the programme step you choose one or both of the subjects you passed. Your fee depends on that choice and is always recalculated on the server before payment.',
+      'Registration unlocks once you pass an entrance paper for a subject you chose. It is a six-step application: personal details, contact details, parent or guardian details, school and academic record, programme choice, and supporting documents plus your declaration.',
+      'In the programme step you choose the subject you want to study on its own, or both subjects you passed. Your fee depends on that choice and is always recalculated on the server before payment.',
       'You can save a draft and continue later. Once you submit, your application becomes read-only. Contact admissions if you notice a mistake after submitting.',
     ],
   },

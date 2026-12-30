@@ -83,8 +83,8 @@ export async function uploadDocument(input: {
 
   if (!UPLOAD_KINDS.includes(input.kind)) throw new AppError('INVALID_KIND', 'Choose a valid document type.')
   const eligibility = await passedSubjectsFor(db, user.id)
-  if (eligibility.length < 2) {
-    throw new AppError('REGISTRATION_LOCKED', 'Uploads unlock once you have passed entrance papers in two subjects.')
+  if (eligibility.length < 1) {
+    throw new AppError('REGISTRATION_LOCKED', 'Uploads unlock once you have passed an entrance paper for the subject you want to study.')
   }
   const existing = await db.one<{ status: string }>(`SELECT status FROM applications WHERE user_id = $1`, [user.id])
   if (existing && existing.status !== 'draft') {
