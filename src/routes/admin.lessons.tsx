@@ -226,7 +226,7 @@ function LessonEditor({
           <p className="eyebrow">{lesson ? 'Edit lesson' : 'New lesson'}</p>
           <h2 id="lesson-editor-heading" className="mt-1 text-2xl font-semibold">{lesson ? lesson.title : 'Write a new lesson'}</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#52697c]">
-            Markdown supported: # headings, ## sections, **bold**, - bullet lists, 1. numbered lists and &gt; quotes. Content is rendered safely as text — raw HTML is never executed.
+            Markdown supported: # headings, ## sections, **bold**, - bullet lists, 1. numbered lists, &gt; quotes and GFM tables. Maths equations render with KaTeX: use $...$ for inline and $$...$$ for display equations. Raw HTML is never executed.
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={onClose} disabled={pending}>

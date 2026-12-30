@@ -454,6 +454,35 @@
     text-decoration: underline;
     text-underline-offset: 3px;
   }
+  .markdown-body table {
+    width: 100%;
+    margin: 1rem 0;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+  }
+  .markdown-body th,
+  .markdown-body td {
+    border: 1px solid var(--color-line);
+    padding: 0.5rem 0.7rem;
+    text-align: left;
+  }
+  .markdown-body th {
+    background: var(--color-mist);
+    font-weight: 600;
+  }
+  .markdown-body hr {
+    border: 0;
+    border-top: 1px solid var(--color-line);
+    margin: 1.5rem 0;
+  }
+  .markdown-body .katex {
+    font-size: 1.05em;
+  }
+  .markdown-body .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.25rem 0;
+  }
 
   .table-clean {
     width: 100%;
