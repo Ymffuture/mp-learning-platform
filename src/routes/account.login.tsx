@@ -5,6 +5,7 @@ import { useForm } from '@tanstack/react-form'
 import { ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
 import { AuthLayout } from '@/components/auth/AuthLayout'
+import { AuthDivider, GoogleAuthButton } from '@/components/auth/GoogleAuthButton'
 import { Button } from '@/components/ui/Button'
 import { FieldShell, TextField } from '@/components/ui/Field'
 import { Notice } from '@/components/ui/PageHeader'
@@ -20,13 +21,42 @@ export const Route = createFileRoute('/account/login')({
       { name: 'description', content: 'Sign in to your MP Academy learner or admin account.' },
     ],
   }),
-  validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string; oauth?: string } => ({
     redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+    oauth: typeof search.oauth === 'string' ? search.oauth : undefined,
   }),
   component: LoginPage,
 })
 
 type AuthError = { message: string; code: string } | null
+
+const OAUTH_NOTICES: Record<string, { tone: 'info' | 'warning' | 'danger'; title: string; message: string }> = {
+  google_not_configured: {
+    tone: 'warning',
+    title: 'Google sign-in is not set up yet',
+    message: 'Google sign-in needs to be configured on this site before it can be used. Sign in with your email and password for now.',
+  },
+  google_cancelled: {
+    tone: 'info',
+    title: 'Google sign-in was cancelled',
+    message: 'No changes were made to your account. You can try again whenever you are ready.',
+  },
+  google_state_invalid: {
+    tone: 'danger',
+    title: 'Google sign-in could not be verified',
+    message: 'That sign-in attempt expired or did not start from this site. Choose “Continue with Google” to try again.',
+  },
+  google_email_unverified: {
+    tone: 'danger',
+    title: 'Google email not verified',
+    message: 'Your Google account email is not verified, so we could not sign you in with it.',
+  },
+  google_failed: {
+    tone: 'danger',
+    title: 'Google sign-in unsuccessful',
+    message: 'We could not complete Google sign-in. Please try again in a moment.',
+  },
+}
 
 function LoginPage() {
   const router = useRouter()
@@ -117,6 +147,14 @@ function LoginPage() {
     }
   }
 
+  const oauthNotice = search.oauth
+    ? (OAUTH_NOTICES[search.oauth] ?? {
+        tone: 'danger' as const,
+        title: 'Google sign-in unsuccessful',
+        message: 'We could not complete Google sign-in. Please try again in a moment.',
+      })
+    : null
+
   return (
     <AuthLayout
       eyebrow="Welcome back"
@@ -149,6 +187,17 @@ function LoginPage() {
           </Notice>
         </div>
       )}
+
+      {oauthNotice && (
+        <div className="mb-5">
+          <Notice tone={oauthNotice.tone} title={oauthNotice.title}>
+            {oauthNotice.message}
+          </Notice>
+        </div>
+      )}
+
+      <GoogleAuthButton redirect={search.redirect} />
+      <AuthDivider>or sign in with email</AuthDivider>
 
       {serverError && (
         <div className="mb-5">

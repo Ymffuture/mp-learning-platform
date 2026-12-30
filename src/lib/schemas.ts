@@ -19,21 +19,34 @@ export const passwordSchema = z
 
 export const gradeSchema = z.union([z.literal(10), z.literal(11), z.literal(12)])
 
+export const dateOfBirthSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth.')
+  .refine((value) => {
+    const date = new Date(`${value}T00:00:00Z`)
+    if (Number.isNaN(date.getTime())) return false
+    const now = new Date()
+    const age = (now.getTime() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
+    return age >= 10 && age <= 35
+  }, 'Enter a valid date of birth. Learners are normally between 14 and 22.')
+
+export const guardianConsentSchema = z.literal(
+  true,
+  'You must confirm that you are 18 or older, or have guardian consent.',
+)
+
 export const signUpSchema = z.object({
   email: emailSchema,
   password: passwordSchema,
   grade: gradeSchema,
-  dateOfBirth: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth.')
-    .refine((value) => {
-      const date = new Date(`${value}T00:00:00Z`)
-      if (Number.isNaN(date.getTime())) return false
-      const now = new Date()
-      const age = (now.getTime() - date.getTime()) / (365.25 * 24 * 60 * 60 * 1000)
-      return age >= 10 && age <= 35
-    }, 'Enter a valid date of birth. Learners are normally between 14 and 22.'),
-  guardianConsent: z.literal(true, 'You must confirm that you are 18 or older, or have guardian consent.'),
+  dateOfBirth: dateOfBirthSchema,
+  guardianConsent: guardianConsentSchema,
+})
+
+export const completeGoogleSignUpSchema = z.object({
+  grade: gradeSchema,
+  dateOfBirth: dateOfBirthSchema,
+  guardianConsent: guardianConsentSchema,
 })
 
 export const signInSchema = z.object({

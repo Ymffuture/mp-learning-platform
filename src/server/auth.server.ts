@@ -37,7 +37,7 @@ export type SessionUser = {
 export type UserRow = {
   id: string
   email: string
-  password_hash: string
+  password_hash: string | null
   role: 'student' | 'admin'
   grade: Grade
   date_of_birth: string
@@ -65,7 +65,7 @@ function cookieOptions() {
   }
 }
 
-export async function createSession(db: Db, userId: string): Promise<void> {
+export async function issueSessionToken(db: Db, userId: string): Promise<string> {
   const token = randomBytes(32).toString('base64url')
   const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString()
   await db.query(
@@ -73,6 +73,16 @@ export async function createSession(db: Db, userId: string): Promise<void> {
     [sha256(token), userId, expiresAt],
   )
   await db.query(`DELETE FROM sessions WHERE user_id = $1 AND expires_at <= now()`, [userId])
+  return token
+}
+
+export function sessionSetCookieHeader(token: string): string {
+  const maxAge = Math.floor(SESSION_TTL_MS / 1000)
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=${maxAge}`
+}
+
+export async function createSession(db: Db, userId: string): Promise<void> {
+  const token = await issueSessionToken(db, userId)
   setCookie(SESSION_COOKIE, token, cookieOptions())
 }
 

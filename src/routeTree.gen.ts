@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountApplicationRouteImport } from './routes/account.application'
+import { Route as AccountCompleteGoogleRouteImport } from './routes/account.complete-google'
 import { Route as AccountDashboardRouteImport } from './routes/account.dashboard'
 import { Route as AccountForgotPasswordRouteImport } from './routes/account.forgot-password'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
@@ -36,12 +37,14 @@ import { Route as HelpTermsRouteImport } from './routes/help.terms'
 import { Route as LessonsIndexRouteImport } from './routes/lessons.index'
 import { Route as LessonsSlugRouteImport } from './routes/lessons.$slug'
 import { Route as SubjectsSlugRouteImport } from './routes/subjects.$slug'
+import { Route as ApiAuthGoogleRouteImport } from './routes/api.auth.google'
 import { Route as ApiDocumentsIdRouteImport } from './routes/api.documents.$id'
 import { Route as ApiNotesSlugRouteImport } from './routes/api.notes.$slug'
 import { Route as ApiPaymentsWebhookRouteImport } from './routes/api.payments.webhook'
 import { Route as AssessmentsPaperAttemptIdRouteImport } from './routes/assessments.paper.$attemptId'
 import { Route as AssessmentsResultsIndexRouteImport } from './routes/assessments.results.index'
 import { Route as AssessmentsResultsAttemptIdRouteImport } from './routes/assessments.results.$attemptId'
+import { Route as ApiAuthGoogleCallbackRouteImport } from './routes/api.auth.google_.callback'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -51,6 +54,11 @@ const IndexRoute = IndexRouteImport.update({
 const AccountApplicationRoute = AccountApplicationRouteImport.update({
   id: '/account/application',
   path: '/account/application',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountCompleteGoogleRoute = AccountCompleteGoogleRouteImport.update({
+  id: '/account/complete-google',
+  path: '/account/complete-google',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountDashboardRoute = AccountDashboardRouteImport.update({
@@ -178,6 +186,11 @@ const SubjectsSlugRoute = SubjectsSlugRouteImport.update({
   path: '/subjects/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthGoogleRoute = ApiAuthGoogleRouteImport.update({
+  id: '/api/auth/google',
+  path: '/api/auth/google',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDocumentsIdRoute = ApiDocumentsIdRouteImport.update({
   id: '/api/documents/$id',
   path: '/api/documents/$id',
@@ -210,10 +223,16 @@ const AssessmentsResultsAttemptIdRoute =
     path: '/assessments/results/$attemptId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiAuthGoogleCallbackRoute = ApiAuthGoogleCallbackRouteImport.update({
+  id: '/api/auth/google_/callback',
+  path: '/api/auth/google/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account/application': typeof AccountApplicationRoute
+  '/account/complete-google': typeof AccountCompleteGoogleRoute
   '/account/dashboard': typeof AccountDashboardRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/login': typeof AccountLoginRoute
@@ -239,16 +258,19 @@ export interface FileRoutesByFullPath {
   '/assessments/': typeof AssessmentsIndexRoute
   '/assignments/': typeof AssignmentsIndexRoute
   '/lessons/': typeof LessonsIndexRoute
+  '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute
   '/assessments/paper/$attemptId': typeof AssessmentsPaperAttemptIdRoute
   '/assessments/results/$attemptId': typeof AssessmentsResultsAttemptIdRoute
   '/assessments/results/': typeof AssessmentsResultsIndexRoute
+  '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account/application': typeof AccountApplicationRoute
+  '/account/complete-google': typeof AccountCompleteGoogleRoute
   '/account/dashboard': typeof AccountDashboardRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/login': typeof AccountLoginRoute
@@ -274,17 +296,20 @@ export interface FileRoutesByTo {
   '/assessments': typeof AssessmentsIndexRoute
   '/assignments': typeof AssignmentsIndexRoute
   '/lessons': typeof LessonsIndexRoute
+  '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute
   '/assessments/paper/$attemptId': typeof AssessmentsPaperAttemptIdRoute
   '/assessments/results/$attemptId': typeof AssessmentsResultsAttemptIdRoute
   '/assessments/results': typeof AssessmentsResultsIndexRoute
+  '/api/auth/google/callback': typeof ApiAuthGoogleCallbackRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/account/application': typeof AccountApplicationRoute
+  '/account/complete-google': typeof AccountCompleteGoogleRoute
   '/account/dashboard': typeof AccountDashboardRoute
   '/account/forgot-password': typeof AccountForgotPasswordRoute
   '/account/login': typeof AccountLoginRoute
@@ -310,18 +335,21 @@ export interface FileRoutesById {
   '/assessments/': typeof AssessmentsIndexRoute
   '/assignments/': typeof AssignmentsIndexRoute
   '/lessons/': typeof LessonsIndexRoute
+  '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
   '/api/payments/webhook': typeof ApiPaymentsWebhookRoute
   '/assessments/paper/$attemptId': typeof AssessmentsPaperAttemptIdRoute
   '/assessments/results/$attemptId': typeof AssessmentsResultsAttemptIdRoute
   '/assessments/results/': typeof AssessmentsResultsIndexRoute
+  '/api/auth/google_/callback': typeof ApiAuthGoogleCallbackRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/account/application'
+    | '/account/complete-google'
     | '/account/dashboard'
     | '/account/forgot-password'
     | '/account/login'
@@ -347,16 +375,19 @@ export interface FileRouteTypes {
     | '/assessments/'
     | '/assignments/'
     | '/lessons/'
+    | '/api/auth/google'
     | '/api/documents/$id'
     | '/api/notes/$slug'
     | '/api/payments/webhook'
     | '/assessments/paper/$attemptId'
     | '/assessments/results/$attemptId'
     | '/assessments/results/'
+    | '/api/auth/google/callback'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/account/application'
+    | '/account/complete-google'
     | '/account/dashboard'
     | '/account/forgot-password'
     | '/account/login'
@@ -382,16 +413,19 @@ export interface FileRouteTypes {
     | '/assessments'
     | '/assignments'
     | '/lessons'
+    | '/api/auth/google'
     | '/api/documents/$id'
     | '/api/notes/$slug'
     | '/api/payments/webhook'
     | '/assessments/paper/$attemptId'
     | '/assessments/results/$attemptId'
     | '/assessments/results'
+    | '/api/auth/google/callback'
   id:
     | '__root__'
     | '/'
     | '/account/application'
+    | '/account/complete-google'
     | '/account/dashboard'
     | '/account/forgot-password'
     | '/account/login'
@@ -417,17 +451,20 @@ export interface FileRouteTypes {
     | '/assessments/'
     | '/assignments/'
     | '/lessons/'
+    | '/api/auth/google'
     | '/api/documents/$id'
     | '/api/notes/$slug'
     | '/api/payments/webhook'
     | '/assessments/paper/$attemptId'
     | '/assessments/results/$attemptId'
     | '/assessments/results/'
+    | '/api/auth/google_/callback'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountApplicationRoute: typeof AccountApplicationRoute
+  AccountCompleteGoogleRoute: typeof AccountCompleteGoogleRoute
   AccountDashboardRoute: typeof AccountDashboardRoute
   AccountForgotPasswordRoute: typeof AccountForgotPasswordRoute
   AccountLoginRoute: typeof AccountLoginRoute
@@ -453,12 +490,14 @@ export interface RootRouteChildren {
   AssessmentsIndexRoute: typeof AssessmentsIndexRoute
   AssignmentsIndexRoute: typeof AssignmentsIndexRoute
   LessonsIndexRoute: typeof LessonsIndexRoute
+  ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiDocumentsIdRoute: typeof ApiDocumentsIdRoute
   ApiNotesSlugRoute: typeof ApiNotesSlugRoute
   ApiPaymentsWebhookRoute: typeof ApiPaymentsWebhookRoute
   AssessmentsPaperAttemptIdRoute: typeof AssessmentsPaperAttemptIdRoute
   AssessmentsResultsAttemptIdRoute: typeof AssessmentsResultsAttemptIdRoute
   AssessmentsResultsIndexRoute: typeof AssessmentsResultsIndexRoute
+  ApiAuthGoogleCallbackRoute: typeof ApiAuthGoogleCallbackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -475,6 +514,13 @@ declare module '@tanstack/react-router' {
       path: '/account/application'
       fullPath: '/account/application'
       preLoaderRoute: typeof AccountApplicationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/complete-google': {
+      id: '/account/complete-google'
+      path: '/account/complete-google'
+      fullPath: '/account/complete-google'
+      preLoaderRoute: typeof AccountCompleteGoogleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/dashboard': {
@@ -652,6 +698,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SubjectsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/google': {
+      id: '/api/auth/google'
+      path: '/api/auth/google'
+      fullPath: '/api/auth/google'
+      preLoaderRoute: typeof ApiAuthGoogleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/documents/$id': {
       id: '/api/documents/$id'
       path: '/api/documents/$id'
@@ -694,12 +747,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AssessmentsResultsAttemptIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/google_/callback': {
+      id: '/api/auth/google_/callback'
+      path: '/api/auth/google/callback'
+      fullPath: '/api/auth/google/callback'
+      preLoaderRoute: typeof ApiAuthGoogleCallbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountApplicationRoute: AccountApplicationRoute,
+  AccountCompleteGoogleRoute: AccountCompleteGoogleRoute,
   AccountDashboardRoute: AccountDashboardRoute,
   AccountForgotPasswordRoute: AccountForgotPasswordRoute,
   AccountLoginRoute: AccountLoginRoute,
@@ -725,12 +786,14 @@ const rootRouteChildren: RootRouteChildren = {
   AssessmentsIndexRoute: AssessmentsIndexRoute,
   AssignmentsIndexRoute: AssignmentsIndexRoute,
   LessonsIndexRoute: LessonsIndexRoute,
+  ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiDocumentsIdRoute: ApiDocumentsIdRoute,
   ApiNotesSlugRoute: ApiNotesSlugRoute,
   ApiPaymentsWebhookRoute: ApiPaymentsWebhookRoute,
   AssessmentsPaperAttemptIdRoute: AssessmentsPaperAttemptIdRoute,
   AssessmentsResultsAttemptIdRoute: AssessmentsResultsAttemptIdRoute,
   AssessmentsResultsIndexRoute: AssessmentsResultsIndexRoute,
+  ApiAuthGoogleCallbackRoute: ApiAuthGoogleCallbackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

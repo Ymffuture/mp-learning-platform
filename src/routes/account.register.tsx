@@ -4,6 +4,7 @@ import { useForm } from '@tanstack/react-form'
 import { CheckCircle2 } from 'lucide-react'
 import { useState } from 'react'
 import { AuthLayout } from '@/components/auth/AuthLayout'
+import { AuthDivider, GoogleAuthButton } from '@/components/auth/GoogleAuthButton'
 import { Button } from '@/components/ui/Button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/Field'
 import { Notice } from '@/components/ui/PageHeader'
@@ -137,6 +138,9 @@ function RegisterPage() {
           <Notice tone="danger" title="We could not create your account">{serverError}</Notice>
         </div>
       )}
+
+      <GoogleAuthButton label="Sign up with Google" />
+      <AuthDivider>or register with email</AuthDivider>
 
       <form
         method="post"

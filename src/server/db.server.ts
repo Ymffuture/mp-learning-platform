@@ -29,7 +29,7 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id text PRIMARY KEY,
   email text NOT NULL UNIQUE,
-  password_hash text NOT NULL,
+  password_hash text,
   role text NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'admin')),
   grade integer NOT NULL CHECK (grade IN (10, 11, 12)),
   date_of_birth date NOT NULL,
@@ -37,6 +37,17 @@ CREATE TABLE IF NOT EXISTS users (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+
+CREATE TABLE IF NOT EXISTS oauth_accounts (
+  provider text NOT NULL,
+  provider_account_id text NOT NULL,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (provider, provider_account_id)
+);
+CREATE INDEX IF NOT EXISTS oauth_accounts_user_idx ON oauth_accounts(user_id);
 
 CREATE TABLE IF NOT EXISTS sessions (
   id text PRIMARY KEY,
@@ -204,6 +215,18 @@ CREATE TABLE IF NOT EXISTS email_log (
 `
 
 const HOSTED_MIGRATIONS = `
+ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+
+CREATE TABLE IF NOT EXISTS oauth_accounts (
+  provider text NOT NULL,
+  provider_account_id text NOT NULL,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (provider, provider_account_id)
+);
+CREATE INDEX IF NOT EXISTS oauth_accounts_user_idx ON oauth_accounts(user_id);
+
 CREATE TABLE IF NOT EXISTS assignment_progress (
   user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   lesson_id text NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
