@@ -42,6 +42,7 @@ import { Route as LessonsSlugRouteImport } from './routes/lessons.$slug'
 import { Route as SubjectsSlugRouteImport } from './routes/subjects.$slug'
 import { Route as ApiAuthGoogleRouteImport } from './routes/api.auth.google'
 import { Route as ApiAvatarsIdRouteImport } from './routes/api.avatars.$id'
+import { Route as ApiChatStreamRouteImport } from './routes/api.chat.stream'
 import { Route as ApiCronRenewalRemindersRouteImport } from './routes/api.cron.renewal-reminders'
 import { Route as ApiDocumentsIdRouteImport } from './routes/api.documents.$id'
 import { Route as ApiNotesSlugRouteImport } from './routes/api.notes.$slug'
@@ -216,6 +217,11 @@ const ApiAvatarsIdRoute = ApiAvatarsIdRouteImport.update({
   path: '/api/avatars/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatStreamRoute = ApiChatStreamRouteImport.update({
+  id: '/api/chat/stream',
+  path: '/api/chat/stream',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronRenewalRemindersRoute = ApiCronRenewalRemindersRouteImport.update({
   id: '/api/cron/renewal-reminders',
   path: '/api/cron/renewal-reminders',
@@ -293,6 +299,7 @@ export interface FileRoutesByFullPath {
   '/lessons/': typeof LessonsIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/avatars/$id': typeof ApiAvatarsIdRoute
+  '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/cron/renewal-reminders': typeof ApiCronRenewalRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
@@ -336,6 +343,7 @@ export interface FileRoutesByTo {
   '/lessons': typeof LessonsIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/avatars/$id': typeof ApiAvatarsIdRoute
+  '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/cron/renewal-reminders': typeof ApiCronRenewalRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
@@ -380,6 +388,7 @@ export interface FileRoutesById {
   '/lessons/': typeof LessonsIndexRoute
   '/api/auth/google': typeof ApiAuthGoogleRoute
   '/api/avatars/$id': typeof ApiAvatarsIdRoute
+  '/api/chat/stream': typeof ApiChatStreamRoute
   '/api/cron/renewal-reminders': typeof ApiCronRenewalRemindersRoute
   '/api/documents/$id': typeof ApiDocumentsIdRoute
   '/api/notes/$slug': typeof ApiNotesSlugRoute
@@ -425,6 +434,7 @@ export interface FileRouteTypes {
     | '/lessons/'
     | '/api/auth/google'
     | '/api/avatars/$id'
+    | '/api/chat/stream'
     | '/api/cron/renewal-reminders'
     | '/api/documents/$id'
     | '/api/notes/$slug'
@@ -468,6 +478,7 @@ export interface FileRouteTypes {
     | '/lessons'
     | '/api/auth/google'
     | '/api/avatars/$id'
+    | '/api/chat/stream'
     | '/api/cron/renewal-reminders'
     | '/api/documents/$id'
     | '/api/notes/$slug'
@@ -511,6 +522,7 @@ export interface FileRouteTypes {
     | '/lessons/'
     | '/api/auth/google'
     | '/api/avatars/$id'
+    | '/api/chat/stream'
     | '/api/cron/renewal-reminders'
     | '/api/documents/$id'
     | '/api/notes/$slug'
@@ -555,6 +567,7 @@ export interface RootRouteChildren {
   LessonsIndexRoute: typeof LessonsIndexRoute
   ApiAuthGoogleRoute: typeof ApiAuthGoogleRoute
   ApiAvatarsIdRoute: typeof ApiAvatarsIdRoute
+  ApiChatStreamRoute: typeof ApiChatStreamRoute
   ApiCronRenewalRemindersRoute: typeof ApiCronRenewalRemindersRoute
   ApiDocumentsIdRoute: typeof ApiDocumentsIdRoute
   ApiNotesSlugRoute: typeof ApiNotesSlugRoute
@@ -798,6 +811,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAvatarsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chat/stream': {
+      id: '/api/chat/stream'
+      path: '/api/chat/stream'
+      fullPath: '/api/chat/stream'
+      preLoaderRoute: typeof ApiChatStreamRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/renewal-reminders': {
       id: '/api/cron/renewal-reminders'
       path: '/api/cron/renewal-reminders'
@@ -891,6 +911,7 @@ const rootRouteChildren: RootRouteChildren = {
   LessonsIndexRoute: LessonsIndexRoute,
   ApiAuthGoogleRoute: ApiAuthGoogleRoute,
   ApiAvatarsIdRoute: ApiAvatarsIdRoute,
+  ApiChatStreamRoute: ApiChatStreamRoute,
   ApiCronRenewalRemindersRoute: ApiCronRenewalRemindersRoute,
   ApiDocumentsIdRoute: ApiDocumentsIdRoute,
   ApiNotesSlugRoute: ApiNotesSlugRoute,

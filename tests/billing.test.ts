@@ -69,6 +69,22 @@ describe('15% fee increase every 3 months', () => {
     ])
   })
 
+  it('applies to new students three months after their own first programme payment', () => {
+    const start = '2026-12-30'
+    const ladder = buildEscalationLadder(start, R(370), 2)
+    expect(ladder).toEqual([
+      { steps: 0, monthsFrom: 1, monthsTo: 3, amountCents: R(370), startsOn: '2026-12-30', endsOn: '2027-03-29' },
+      { steps: 1, monthsFrom: 4, monthsTo: 6, amountCents: R(426), startsOn: '2027-03-30', endsOn: '2027-06-29' },
+    ])
+    // Renewals for a learner who joins today: months 1-3 stay at base, the month 4 renewal is +15%.
+    expect(buildRenewalSchedule(start, R(370), 1, 4).map((entry) => entry.amountCents)).toEqual([
+      R(370),
+      R(370),
+      R(426),
+      R(426),
+    ])
+  })
+
   it('finds the current programme month from the start date', () => {
     expect(monthsBetweenDates('2026-01-15', '2026-01-14')).toBe(0)
     expect(monthsBetweenDates('2026-01-15', '2026-01-15')).toBe(0)

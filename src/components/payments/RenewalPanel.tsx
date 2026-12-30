@@ -208,8 +208,10 @@ export function RenewalPanel({
           })}
         </ul>
         <p className="mt-3 text-xs leading-relaxed text-[#63798b]">
-          Every {rules.increaseEveryMonths} months your monthly fee increases by {rules.increaseRatePercent}%. The increase is
-          applied on the server from your first programme payment, so the amount above is the amount charged.
+          Your first {rules.increaseEveryMonths} months are charged at the base fee. On month {rules.increaseEveryMonths + 1}{' '}
+          — three months after your first programme payment — the fee rises by {rules.increaseRatePercent}%, and again
+          every {rules.increaseEveryMonths} months after that. New students follow the same schedule from their own first
+          payment, and the amount above is always what the server charges.
         </p>
       </div>
     </section>

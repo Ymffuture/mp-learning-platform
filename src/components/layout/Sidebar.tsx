@@ -26,13 +26,29 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { EASE_ROUTE } from '@/lib/motion'
 import { useHydrated } from '@/lib/useHydrated'
 import { Wordmark } from '@/components/brand/MpLogo'
+import { useChatNotifications } from '@/components/chat/ChatNotifications'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { getSessionFn, signOutFn } from '@/server/auth.functions'
+import { chatAwaitingReplyLabel, chatBadgeLabel } from '@/lib/chat'
 import { cn } from '@/lib/utils'
 
-type NavChild = { label: string; to: string; icon: ReactNode; params?: Record<string, string>; hideForAdmin?: boolean }
-type NavGroup = { key: string; label: string; icon: ReactNode; children: NavChild[]; adminOnly?: boolean }
+type NavChild = {
+  label: string
+  to: string
+  icon: ReactNode
+  params?: Record<string, string>
+  hideForAdmin?: boolean
+  badge?: number
+}
+type NavGroup = {
+  key: string
+  label: string
+  icon: ReactNode
+  children: NavChild[]
+  adminOnly?: boolean
+  badge?: number
+}
 
 const iconClass = 'h-4 w-4 flex-none'
 
@@ -50,6 +66,7 @@ function NavRow({
   active,
   onNavigate,
   params,
+  badge,
 }: {
   to: string
   label: string
@@ -57,7 +74,9 @@ function NavRow({
   active: boolean
   onNavigate?: () => void
   params?: Record<string, string>
+  badge?: number
 }) {
+  const badgeText = badge ? chatBadgeLabel(badge) : ''
   return (
     <Link
       to={to as never}
@@ -73,6 +92,12 @@ function NavRow({
     >
       <span className={cn('flex-none transition-colors', active ? 'text-gold' : 'text-white/55 group-hover:text-gold')}>{icon}</span>
       <span className="min-w-0 flex-1">{label}</span>
+      {badgeText ? (
+        <span className="flex-none rounded-full bg-gold px-1.5 py-0.5 text-[0.68rem] font-bold leading-none text-navy">
+          <span aria-hidden="true">{badgeText}</span>
+          <span className="sr-only">{chatAwaitingReplyLabel(badge ?? 0)}</span>
+        </span>
+      ) : null}
       {active && <span className="h-1.5 w-1.5 flex-none bg-gold" aria-hidden="true" />}
     </Link>
   )
@@ -89,6 +114,7 @@ function ExpandableGroup({
 }) {
   const childActive = group.children.some((child) => isActive(pathname, child.to))
   const [open, setOpen] = useState(childActive)
+  const groupBadgeText = !open && group.badge ? chatBadgeLabel(group.badge) : ''
 
   useEffect(() => {
     if (childActive) setOpen(true)
@@ -109,6 +135,12 @@ function ExpandableGroup({
       >
         <span className={cn('flex-none', childActive ? 'text-gold' : 'text-white/50')}>{group.icon}</span>
         <span className="min-w-0 flex-1">{group.label}</span>
+        {groupBadgeText ? (
+          <span className="flex-none rounded-full bg-gold px-1.5 py-0.5 text-[0.68rem] font-bold leading-none text-navy">
+            <span aria-hidden="true">{groupBadgeText}</span>
+            <span className="sr-only">{chatAwaitingReplyLabel(group.badge ?? 0)}</span>
+          </span>
+        ) : null}
         <ChevronDown size={15} aria-hidden="true" className={cn('flex-none transition-transform', open && 'rotate-180')} />
       </button>
       <AnimatePresence initial={false}>
@@ -132,6 +164,7 @@ function ExpandableGroup({
                   active={isActive(pathname, child.params ? `/subjects/${child.params.slug}` : child.to)}
                   onNavigate={onNavigate}
                   params={child.params}
+                  badge={child.badge}
                 />
               ))}
             </div>
@@ -169,6 +202,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   const isAdmin = user?.role === 'admin'
   const isStudent = user?.role === 'student'
+  const awaitingReply = useChatNotifications().count
 
   const accountChildren: NavChild[] = [
     { label: 'Dashboard', to: '/account/dashboard', icon: <LayoutDashboard className={iconClass} aria-hidden="true" /> },
@@ -243,7 +277,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <NavRow to="/lessons" label="Lessons" icon={<BookOpen className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/lessons')} onNavigate={onNavigate} />
           <NavRow to="/assignments" label="Assignments" icon={<NotebookPen className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/assignments')} onNavigate={onNavigate} />
           {isStudent && (
-            <NavRow to="/account/tutor" label="Tutor chat" icon={<MessagesSquare className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/tutor')} onNavigate={onNavigate} />
+            <NavRow to="/account/tutor" label="Tutor chat" icon={<MessagesSquare className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/tutor')} onNavigate={onNavigate} badge={awaitingReply} />
           )}
           <NavRow to="/account/registration" label="Registration" icon={<UserPlus className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/registration')} onNavigate={onNavigate} />
           <NavRow to="/account/application" label="Application Status" icon={<FileCheck2 className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/account/application')} onNavigate={onNavigate} />
@@ -271,13 +305,14 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               group={{
                 key: 'admin',
                 label: 'Admin workspace',
+                badge: awaitingReply,
                 icon: <ShieldCheck className={iconClass} aria-hidden="true" />,
                 children: [
                   { label: 'Lessons', to: '/admin/lessons', icon: <BookOpen className={iconClass} aria-hidden="true" /> },
                   { label: 'Questions', to: '/admin/questions', icon: <ClipboardList className={iconClass} aria-hidden="true" /> },
                   { label: 'Applications', to: '/admin/applications', icon: <FileCheck2 className={iconClass} aria-hidden="true" /> },
                   { label: 'Payments', to: '/admin/payments', icon: <ReceiptText className={iconClass} aria-hidden="true" /> },
-                  { label: 'Tutor inbox', to: '/admin/messages', icon: <MessagesSquare className={iconClass} aria-hidden="true" /> },
+                  { label: 'Tutor inbox', to: '/admin/messages', icon: <MessagesSquare className={iconClass} aria-hidden="true" />, badge: awaitingReply },
                   { label: 'Profile', to: '/account/profile', icon: <UserRound className={iconClass} aria-hidden="true" /> },
                 ],
               }}

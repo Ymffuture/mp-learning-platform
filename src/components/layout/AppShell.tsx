@@ -5,7 +5,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogoLoader } from './LogoLoader'
 import { DesktopSidebar, SidebarContent } from './Sidebar'
 import { SiteFooter } from './SiteFooter'
+import { useChatNotifications } from '@/components/chat/ChatNotifications'
 import { Sona } from '@/components/sona/Sona'
+import { chatAwaitingReplyLabel, chatBadgeLabel } from '@/lib/chat'
 import { EASE_ROUTE } from '@/lib/motion'
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -60,6 +62,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [menuOpen, closeMenu])
 
   const isAssessmentFocus = pathname.startsWith('/assessments/paper/')
+  const awaitingReply = useChatNotifications().count
+  const awaitingReplyBadge = chatBadgeLabel(awaitingReply)
 
   return (
     <>
@@ -85,6 +89,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         onClick={() => setMenuOpen(true)}
       >
         <Menu size={20} aria-hidden="true" />
+        {awaitingReplyBadge ? (
+          <span className="absolute -right-1.5 -top-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-gold px-1 text-[0.66rem] font-bold leading-5 text-navy">
+            <span aria-hidden="true">{awaitingReplyBadge}</span>
+            <span className="sr-only">{chatAwaitingReplyLabel(awaitingReply)}</span>
+          </span>
+        ) : null}
       </button>
 
       <AnimatePresence>

@@ -304,3 +304,12 @@ export const adminTutorReplySchema = z.object({
 export const adminTutorThreadSchema = z.object({
   threadId: z.string().uuid(),
 })
+
+export const chatTypingSchema = z.object({
+  typing: z.boolean(),
+  threadId: z.string().uuid().optional(),
+})
+
+export const chatSyncSchema = z.object({
+  threadId: z.string().uuid().optional(),
+})

@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { MotionConfig } from 'framer-motion'
 import { Analytics } from '@vercel/analytics/react'
 import { AppShell } from '@/components/layout/AppShell'
+import { ChatNotificationsProvider } from '@/components/chat/ChatNotifications'
 import { MpMark } from '@/components/brand/MpLogo'
 import { Button } from '@/components/ui/Button'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -75,9 +76,11 @@ function RootApp() {
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
         <ToastProvider>
-          <AppShell>
-            <Outlet />
-          </AppShell>
+          <ChatNotificationsProvider>
+            <AppShell>
+              <Outlet />
+            </AppShell>
+          </ChatNotificationsProvider>
         </ToastProvider>
       </MotionConfig>
     </QueryClientProvider>

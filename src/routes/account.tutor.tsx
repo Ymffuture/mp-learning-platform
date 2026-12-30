@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
-import { CalendarClock, MessageSquareText, ReceiptText, Send, Zap } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { CalendarClock, ReceiptText, Zap } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { LiveChat } from '@/components/chat/LiveChat'
+import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { TextAreaField, TextField } from '@/components/ui/Field'
 import { Notice, PageHeader, PageShell } from '@/components/ui/PageHeader'
@@ -11,7 +13,7 @@ import { formatZar } from '@/lib/constants'
 import { formatDateTime } from '@/lib/format'
 import { requireStudentRoute } from '@/lib/guards'
 import { useHydrated } from '@/lib/useHydrated'
-import { getMyTutorChatFn, requestLastMinuteHelpFn, sendTutorMessageFn } from '@/server/tutor.functions'
+import { getMyTutorChatFn, requestLastMinuteHelpFn } from '@/server/tutor.functions'
 import type { TutorHelpRequest } from '@/server/tutor.server'
 
 export const Route = createFileRoute('/account/tutor')({
@@ -57,53 +59,26 @@ function TutorChatPage() {
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const fetchChat = useServerFn(getMyTutorChatFn)
-  const sendMessage = useServerFn(sendTutorMessageFn)
   const requestHelp = useServerFn(requestLastMinuteHelpFn)
 
   const { data: result } = useQuery({
     queryKey: ['tutor-chat'],
     queryFn: () => fetchChat(),
     initialData: loaderResult,
-    refetchInterval: 4000,
+    refetchInterval: 15000,
   })
 
-  const [draft, setDraft] = useState('')
-  const [sendError, setSendError] = useState<string | null>(null)
   const [helpTitle, setHelpTitle] = useState('')
   const [helpDue, setHelpDue] = useState('')
   const [helpNote, setHelpNote] = useState('')
   const [helpError, setHelpError] = useState<string | null>(null)
   const [helpSuccess, setHelpSuccess] = useState<string | null>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!helpDue) setHelpDue(defaultDueValue())
   }, [helpDue])
 
   const chat = result.ok ? result.data : null
-  const messages = chat?.messages ?? []
-  const messageCount = messages.length
-  const lastMessageId = messages[messages.length - 1]?.id ?? ''
-
-  useEffect(() => {
-    const node = scrollRef.current
-    if (!node) return
-    node.scrollTop = node.scrollHeight
-  }, [messageCount, lastMessageId])
-
-  const sendMutation = useMutation({
-    mutationFn: (body: string) => sendMessage({ data: { body } }),
-    onSuccess: async (response) => {
-      if (!response.ok) {
-        setSendError(response.error)
-        return
-      }
-      setSendError(null)
-      setDraft('')
-      await queryClient.invalidateQueries({ queryKey: ['tutor-chat'] })
-    },
-    onError: () => setSendError('Could not send your message. Check your connection and try again.'),
-  })
 
   const helpMutation = useMutation({
     mutationFn: (input: { assignmentTitle: string; dueAt: string; note: string }) => requestHelp({ data: input }),
@@ -155,29 +130,6 @@ function TutorChatPage() {
   const windowHours = chat.rules.windowHours
   const feeLabel = formatZar(chat.rules.feeCents / 100)
 
-  function submitMessage() {
-    if (sendMutation.isPending) return
-    const body = draft.trim()
-    if (!body) {
-      setSendError('Write a message first.')
-      return
-    }
-    if (body.length > 2000) {
-      setSendError('Keep messages under 2000 characters.')
-      return
-    }
-    setSendError(null)
-    sendMutation.mutate(body)
-  }
-
-  function handleComposerKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== 'Enter' || event.shiftKey) return
-    // Enter confirms a CJK IME composition instead of sending the message.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    event.preventDefault()
-    submitMessage()
-  }
-
   function handleHelpSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (helpMutation.isPending) return
@@ -198,11 +150,11 @@ function TutorChatPage() {
     }
     const hoursUntilDue = (due.getTime() - Date.now()) / (60 * 60 * 1000)
     if (hoursUntilDue > windowHours) {
-      setHelpError(`That work is due more than ${windowHours} hours away. Message your tutor in the chat above — that is included in your programme. The ${feeLabel} fee only applies to work due within ${windowHours} hours.`)
+      setHelpError(`That work is due more than ${windowHours} hours away. Message your tutor in the chat — that is included in your programme. The ${feeLabel} fee only applies to work due within ${windowHours} hours.`)
       return
     }
     if (hoursUntilDue < -24 * 7) {
-      setHelpError('That due date is more than a week ago. Message your tutor in the chat above instead.')
+      setHelpError('That due date is more than a week ago. Message your tutor in the chat instead.')
       return
     }
     setHelpSuccess(null)
@@ -214,7 +166,7 @@ function TutorChatPage() {
       <PageHeader
         eyebrow="Tutor chat · A real person"
         title="Talk to your tutor."
-        description="This is a real conversation with your MP Academy tutor — not an automated reply. Green means a tutor is online right now; grey means they are offline and will answer when they are back online."
+        description={`This is a live conversation with ${chat.tutor.name}, your assigned MP Academy tutor — not an automated reply. Messages arrive instantly, and the dot next to your tutor shows when they are online.`}
         actions={
           <Link to="/account/payments" className="btn btn-secondary">
             <span>Payments</span>
@@ -224,123 +176,53 @@ function TutorChatPage() {
       />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <section className="panel overflow-hidden" aria-labelledby="tutor-chat-heading">
-          <div className="flex items-center gap-3 border-b border-line px-5 py-4 sm:px-6">
-            <span
-              className={`relative flex h-10 w-10 flex-none items-center justify-center border ${
-                chat.tutor.online ? 'border-teal/40 bg-[#e9f5f3] text-teal-deep' : 'border-line bg-paper text-[#63798b]'
-              }`}
-            >
-              <MessageSquareText size={18} aria-hidden="true" />
-              <span
-                className={`absolute -bottom-1 -right-1 h-3 w-3 border-2 border-white ${chat.tutor.online ? 'bg-green' : 'bg-[#9db0bf]'}`}
-                aria-hidden="true"
-              />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 id="tutor-chat-heading" className="font-display text-base font-semibold text-navy">Your MP Academy tutor</h2>
-              <p className={`text-xs font-medium ${chat.tutor.online ? 'text-green' : 'text-[#63798b]'}`} role="status">
-                {chat.tutor.online
-                  ? 'Online now — you will usually get a reply within minutes'
-                  : 'Offline — leave a message and your tutor will reply when back online'}
-              </p>
-            </div>
-            <span className={`tag flex-none ${chat.tutor.online ? 'tag-teal' : ''}`}>
-              {chat.tutor.online ? 'Online' : 'Offline'}
-            </span>
-          </div>
-
-          <div
-            ref={scrollRef}
-            className="flex h-[420px] flex-col gap-3 overflow-y-auto bg-mist/40 p-4 sm:p-5"
-            role="log"
-            aria-live="polite"
-            aria-label="Messages with your tutor"
-          >
-            {messages.length === 0 ? (
-              <div className="my-auto text-center">
-                <p className="font-display text-sm font-semibold text-navy">No messages yet.</p>
-                <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-[#52697c]">
-                  Say hello and tell your tutor which lesson, homework or exam question you want to work through.
-                </p>
-              </div>
-            ) : (
-              messages.map((message) => {
-                const mine = message.role === 'student'
-                return (
-                  <div key={message.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
-                    <p className="mb-1 px-1 text-[0.68rem] font-semibold uppercase tracking-[0.1em] text-[#6b8092]">
-                      {mine ? 'You' : message.senderName} · {formatDateTime(message.createdAt)}
-                    </p>
-                    <div
-                      className={`max-w-[88%] whitespace-pre-wrap break-words border px-4 py-2.5 text-sm leading-relaxed ${
-                        mine ? 'border-navy bg-navy text-white' : 'border-line bg-white text-ink'
-                      }`}
-                    >
-                      {message.body}
-                    </div>
-                  </div>
-                )
-              })
-            )}
-          </div>
-
-          <form
-            className="border-t border-line bg-white p-4 sm:p-5"
-            onSubmit={(event) => {
-              event.preventDefault()
-              submitMessage()
+        <div className="min-w-0 space-y-3">
+          <LiveChat
+            role="student"
+            threadId={chat.threadId}
+            peer={{
+              name: chat.tutor.name,
+              subtitle: 'Your assigned tutor',
+              avatarUrl: chat.tutor.avatarUrl,
+              userId: chat.tutor.id,
+              username: chat.tutor.username,
             }}
-            noValidate
-          >
-            <label htmlFor="tutor-message" className="field-label">Message your tutor</label>
-            <textarea
-              id="tutor-message"
-              className="field-textarea mt-1"
-              rows={3}
-              maxLength={2000}
-              value={draft}
-              placeholder="Ask about a lesson, homework or exam prep…"
-              onChange={(event) => {
-                setDraft(event.target.value)
-                if (sendError) setSendError(null)
-              }}
-              onKeyDown={handleComposerKeyDown}
-            />
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <p className="text-xs text-[#63798b]">Enter sends · Shift + Enter adds a new line</p>
-              <Button type="submit" size="sm" chevron={false} loading={sendMutation.isPending} disabled={!draft.trim()}>
-                <span className="flex items-center justify-center gap-1.5">
-                  <Send size={14} aria-hidden="true" /> Send
-                </span>
-              </Button>
-            </div>
-            {sendError && <p className="field-error mt-2" role="alert">{sendError}</p>}
-          </form>
-        </section>
+            initialMessages={chat.messages}
+            initialLive={chat.live}
+            onNewIncoming={() => {
+              void queryClient.invalidateQueries({ queryKey: ['tutor-chat'] })
+            }}
+          />
+          <p className="px-1 text-xs leading-relaxed text-[#63798b]">
+            One tick means sent, two grey ticks mean delivered, and blue ticks mean your tutor has read it. You can
+            leave the page — anything your tutor sends is waiting here when you come back.
+          </p>
+        </div>
 
         <div className="space-y-6">
-          <section className="panel-dark p-5 sm:p-6" aria-labelledby="tutor-presence-heading">
-            <p className="eyebrow eyebrow-gold">Tutor availability</p>
-            <h2 id="tutor-presence-heading" className="mt-2 flex items-center gap-2.5 font-display text-xl font-semibold text-white">
-              <span className={`h-2.5 w-2.5 flex-none ${chat.tutor.online ? 'bg-green' : 'bg-white/40'}`} aria-hidden="true" />
-              {chat.tutor.online ? 'Tutor online' : 'Tutor offline'}
-            </h2>
-            {chat.tutor.online ? (
-              <p className="mt-2 text-sm leading-relaxed text-white/70">
-                A tutor has the inbox open right now. Send your question and watch this chat for a reply.
-              </p>
-            ) : (
-              <p className="mt-2 text-sm leading-relaxed text-white/70">
-                No tutor is at the inbox at the moment. Your message is saved — you will get a reply here when a tutor is
-                next online.
-              </p>
-            )}
-            {chat.tutor.lastSeenAt && (
-              <p className="mt-3 border-t border-white/12 pt-3 text-xs text-white/55">
-                Last active {formatDateTime(chat.tutor.lastSeenAt)}
-              </p>
-            )}
+          <section className="panel-dark p-5 sm:p-6" aria-labelledby="assigned-tutor-heading">
+            <p className="eyebrow eyebrow-gold">Your tutor</p>
+            <div className="mt-3 flex items-center gap-3">
+              <Avatar
+                user={{
+                  id: chat.tutor.id ?? 'tutor',
+                  email: 'tutor@mpacademy.co.za',
+                  username: chat.tutor.username ?? null,
+                  avatarUrl: chat.tutor.avatarUrl,
+                }}
+                size="lg"
+              />
+              <div className="min-w-0">
+                <h2 id="assigned-tutor-heading" className="truncate font-display text-xl font-semibold text-white">
+                  {chat.tutor.name}
+                </h2>
+                <p className="mt-0.5 text-xs text-white/60">Assigned to your programme</p>
+              </div>
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-white/70">
+              Every learner is paired with one tutor, so you are not passed around. Ask about a lesson, a past paper, or
+              your study plan — tutor chat is included in your programme.
+            </p>
           </section>
 
           <section className="panel border-t-4 border-t-gold p-5 sm:p-6" aria-labelledby="last-minute-heading">
@@ -412,8 +294,8 @@ function TutorChatPage() {
                 </span>
               </Button>
               <p className="text-xs leading-relaxed text-[#63798b]">
-                Work due more than {windowHours} hours away is not last minute — message your tutor in the chat above at
-                no extra charge. Each last-minute request adds a {feeLabel} charge to your payments.
+                Work due more than {windowHours} hours away is not last minute — message your tutor in the chat at no
+                extra charge. Each last-minute request adds a {feeLabel} charge to your payments.
               </p>
             </form>
 

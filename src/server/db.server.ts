@@ -53,6 +53,9 @@ CREATE TABLE IF NOT EXISTS tutor_threads (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+ALTER TABLE tutor_threads ADD COLUMN IF NOT EXISTS tutor_id text REFERENCES users(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS tutor_threads_tutor_idx ON tutor_threads(tutor_id);
+
 CREATE TABLE IF NOT EXISTS tutor_messages (
   id text PRIMARY KEY,
   thread_id text NOT NULL REFERENCES tutor_threads(id) ON DELETE CASCADE,
