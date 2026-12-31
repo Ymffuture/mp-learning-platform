@@ -22,6 +22,7 @@ import { AppError } from '@/lib/errors'
 import { applicationDataSchema } from '@/lib/schemas'
 import { buildWeeklyTimetable, type WeeklyTimetable } from '@/lib/timetable'
 import { decryptString } from './crypto.server'
+import { requireAccess } from './access.server'
 import { getDb } from './db.server'
 import { requireStudent, type SessionUser } from './auth.server'
 
@@ -328,6 +329,7 @@ export async function startPaper(input: {
     }
     return startPaperInternal(db, user, 'entrance', input.subject, null)
   }
+  await requireAccess(db, user.id, input.subject)
   const topic = input.topic?.trim() ?? ''
   const subject = SUBJECT_BY_SLUG[input.subject]
   if (!subject.topics.includes(topic)) {

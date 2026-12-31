@@ -15,6 +15,7 @@ import { applicationDataSchema, type ApplicationData } from '@/lib/schemas'
 import { signWebhookPayload, verifyWebhookSignature } from '@/lib/signing'
 import { requireAdmin, requireStudent } from './auth.server'
 import { decryptString, getWebhookSecret } from './crypto.server'
+import { getReferenceCode } from './reference.server'
 import { getDb, type Db } from './db.server'
 import { consumeRateLimit, getBaseUrl, isProduction, sendEmail } from './email.server'
 
@@ -548,6 +549,7 @@ export type AdminPayment = PaymentSummary & {
   applicantEmail: string
   applicationStatus: string
   reviewerEmail: string | null
+  appReference: string
 }
 
 export async function adminListPayments(): Promise<{ payments: AdminPayment[] }> {
@@ -560,12 +562,13 @@ export async function adminListPayments(): Promise<{ payments: AdminPayment[] }>
      ORDER BY p.created_at DESC LIMIT 100`,
   )
   return {
-    payments: rows.map((row) => ({
+    payments: await Promise.all(rows.map(async (row) => ({
       ...toSummary(row),
+      appReference: await getReferenceCode(db, row.application_id),
       applicantEmail: row.applicant_email,
       applicationStatus: row.application_status,
       reviewerEmail: row.reviewer_email ?? null,
-    })),
+    }))),
   }
 }
 
@@ -611,7 +614,7 @@ export async function adminReviewManualPayment(input: {
   )
   if (!updated) throw new AppError('INVALID_STATE', 'This payment is no longer awaiting approval.')
 
-  const reference = `MPA-${payment.application_id.slice(0, 8).toUpperCase()}`
+  const reference = await getReferenceCode(db, payment.application_id)
   const approved = input.decision === 'approve'
   const kind = sanitiseKind(payment.kind)
   const copy = approved

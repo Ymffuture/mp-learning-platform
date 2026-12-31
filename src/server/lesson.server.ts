@@ -1,6 +1,7 @@
 import type { Grade, SubjectSlug } from '@/lib/constants'
 import { AppError } from '@/lib/errors'
 import { requireStudent } from './auth.server'
+import { requireAccess } from './access.server'
 import { getDb } from './db.server'
 
 export type LessonCard = {
@@ -74,6 +75,7 @@ export async function getLesson(input: { slug: string }): Promise<LessonDetail |
     [user.id, input.slug, user.grade],
   )
   if (!row) return null
+  await requireAccess(db, user.id, row.subject)
   return {
     id: row.id,
     slug: row.slug,
@@ -113,10 +115,11 @@ export async function setLessonComplete(input: { lessonId: string; complete: boo
 export async function getNotesDownload(slug: string): Promise<{ filename: string; content: string } | null> {
   const user = await requireStudent()
   const db = await getDb()
-  const lesson = await db.one<{ slug: string; title: string; content: string }>(
-    `SELECT slug, title, content FROM lessons WHERE slug = $1 AND grade = $2 AND published = true`,
+  const lesson = await db.one<{ slug: string; subject: string; title: string; content: string }>(
+    `SELECT slug, subject, title, content FROM lessons WHERE slug = $1 AND grade = $2 AND published = true`,
     [slug, user.grade],
   )
   if (!lesson) return null
+  await requireAccess(db, user.id, lesson.subject)
   return { filename: `${lesson.slug}-revision-notes.md`, content: lesson.content }
 }

@@ -11,6 +11,7 @@ import { applicationDataSchema, type ApplicationData } from '@/lib/schemas'
 import { buildWeeklyTimetable, timetableSummaryLines, type WeeklyTimetable } from '@/lib/timetable'
 import { requireAdmin, requireStudent } from './auth.server'
 import { decryptString, encryptString } from './crypto.server'
+import { getReferenceCode } from './reference.server'
 import { getDb, type Db } from './db.server'
 import { sendEmail } from './email.server'
 import { listDraftUploads, type UploadKind, type UploadMeta } from './uploads.server'
@@ -270,17 +271,18 @@ export async function submitApplication(input: ApplicationData): Promise<{ appli
     )
     .join('')
 
+  const reference = await getReferenceCode(db, applicationId)
   await sendEmail({
     db,
     userId: user.id,
     to: data.email,
     kind: 'application_submitted',
     subject: 'Your MP Academy application has been submitted — your weekly timetable is inside',
-    text: `We received your application for ${data.subjectsChosen.map((s) => s.replace('-', ' ')).join(' and ')}. Reference: MPA-${applicationId.slice(0, 8).toUpperCase()}.\n\nYour weekly timetable — three sessions a week, 1 to 1.5 hours each (South African time):\n${timetableText}\n\nYour application will be reviewed once your payment has been verified. Track progress under Application Status.`,
-    html: `<p>We received your application for <strong>${data.subjectsChosen.map((s) => s.replace('-', ' ')).join(' and ')}</strong>.</p><p>Reference: <strong>MPA-${applicationId.slice(0, 8).toUpperCase()}</strong></p><p><strong>Your weekly timetable</strong> — three sessions a week, 1 to 1.5 hours each (South African time):</p><ul>${timetableHtml}</ul><p>Your application will be reviewed once your payment has been verified. You can track progress under Application Status.</p>`,
+    text: `We received your application for ${data.subjectsChosen.map((s) => s.replace('-', ' ')).join(' and ')}. Reference: ${reference}.\n\nYour weekly timetable — three sessions a week, 1 to 1.5 hours each (South African time):\n${timetableText}\n\nYour application will be reviewed once your payment has been verified. Track progress under Application Status.`,
+    html: `<p>We received your application for <strong>${data.subjectsChosen.map((s) => s.replace('-', ' ')).join(' and ')}</strong>.</p><p>Reference: <strong>${reference}</strong></p><p><strong>Your weekly timetable</strong> — three sessions a week, 1 to 1.5 hours each (South African time):</p><ul>${timetableHtml}</ul><p>Your application will be reviewed once your payment has been verified. You can track progress under Application Status.</p>`,
   }).catch((error) => console.error('[application] Confirmation email failed:', error))
 
-  return { applicationId, reference: `MPA-${applicationId.slice(0, 8).toUpperCase()}` }
+  return { applicationId, reference }
 }
 
 export type ApplicationTracking = {
@@ -336,7 +338,7 @@ export async function getApplicationStatus(): Promise<ApplicationTracking> {
   return {
     state: application.status,
     applicationId: application.id,
-    reference: `MPA-${application.id.slice(0, 8).toUpperCase()}`,
+    reference: await getReferenceCode(db, application.id),
     submittedAt: toIso(application.submitted_at),
     updatedAt: toIso(application.updated_at),
     applicant: data
@@ -411,7 +413,7 @@ export async function adminListApplications(): Promise<{ applications: AdminAppl
     )
     applications.push({
       id: row.id,
-      reference: `MPA-${row.id.slice(0, 8).toUpperCase()}`,
+      reference: await getReferenceCode(db, row.id),
       status: row.status,
       submittedAt: toIso(row.submitted_at),
       updatedAt: toIso(row.updated_at),
@@ -487,8 +489,8 @@ export async function adminUpdateApplicationStatus(input: {
     to: recipient,
     kind: `application_${input.status}`,
     subject: copy.subject,
-    text: `${copy.message}${note ? `\n\nMessage from admissions: ${note}` : ''}\n\nReference: MPA-${application.id.slice(0, 8).toUpperCase()}`,
-    html: `<p>${copy.message}</p>${note ? `<p><strong>Message from admissions:</strong> ${note}</p>` : ''}<p>Reference: MPA-${application.id.slice(0, 8).toUpperCase()}</p>`,
+    text: `${copy.message}${note ? `\n\nMessage from admissions: ${note}` : ''}\n\nReference: ${await getReferenceCode(db, application.id)}`,
+    html: `<p>${copy.message}</p>${note ? `<p><strong>Message from admissions:</strong> ${note}</p>` : ''}<p>Reference: ${await getReferenceCode(db, application.id)}</p>`,
   }).catch((error) => console.error('[admin] Status email failed:', error))
 
   console.info(`[admin] ${admin.email} moved application ${application.id} to ${input.status}`)

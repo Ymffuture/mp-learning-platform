@@ -83,6 +83,22 @@ CREATE TABLE IF NOT EXISTS last_minute_help_requests (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS last_minute_help_student_idx ON last_minute_help_requests(student_id, created_at);
+
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS reference_code text;
+CREATE UNIQUE INDEX IF NOT EXISTS applications_reference_code_idx ON applications(reference_code);
+
+CREATE TABLE IF NOT EXISTS tutor_resources (
+  id text PRIMARY KEY,
+  subject text NOT NULL,
+  grade integer NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('question_paper', 'notes', 'solution')),
+  title text NOT NULL,
+  body text NOT NULL DEFAULT '',
+  file_path text,
+  file_name text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE tutor_resources ENABLE ROW LEVEL SECURITY;
 `
 
 const SCHEMA = `

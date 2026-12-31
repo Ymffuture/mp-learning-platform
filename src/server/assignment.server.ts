@@ -7,6 +7,7 @@ import {
 import { hashSeed, seededRandom, shuffleWithRng } from '@/lib/domain'
 import { AppError } from '@/lib/errors'
 import { requireStudent, type SessionUser } from './auth.server'
+import { requireAccess } from './access.server'
 import { getDb, type Db } from './db.server'
 
 type LessonRow = {
@@ -277,6 +278,7 @@ export async function getAssignment(input: { slug: string }): Promise<Assignment
   const db = await getDb()
   const lesson = await findLesson(db, user, input.slug)
   if (!lesson) return null
+  await requireAccess(db, user.id, lesson.subject)
 
   const bundled = await loadBundledQuestions(db, user, lesson)
   const progress = await db.one<ProgressRow>(
@@ -303,6 +305,7 @@ export async function submitAssignment(input: {
   const db = await getDb()
   const lesson = await findLesson(db, user, input.slug)
   if (!lesson) throw new AppError('NOT_FOUND', 'That assignment could not be found.')
+  await requireAccess(db, user.id, lesson.subject)
 
   const bundled = await loadBundledQuestions(db, user, lesson)
   const results: AssignmentQuestionResult[] = bundled.map(({ row, originalOptions, displayOrder }) => {
