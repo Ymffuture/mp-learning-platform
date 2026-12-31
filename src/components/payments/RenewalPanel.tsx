@@ -40,8 +40,8 @@ function dueSummary(item: RenewalPeriodView): string {
 }
 
 /**
- * Monthly programme renewal: the next payment, the 3-day email reminder, and the 15% increase
- * that applies every three months. Every amount comes from the server-calculated schedule.
+ * Monthly programme renewal: the next payment, the 3-day email reminder, and the one-off 15%
+ * increase new students get after three months. Every amount comes from the server schedule.
  */
 export function RenewalPanel({
   overview,
@@ -121,12 +121,20 @@ export function RenewalPanel({
           <p className="text-[0.65rem] font-semibold uppercase tracking-[0.13em] text-[#63798b]">Fee increase</p>
           <p className="mt-2 flex items-center gap-2 font-display text-lg font-semibold text-navy">
             <TrendingUp size={18} className="flex-none text-teal-deep" aria-hidden="true" />
-            +{rules.increaseRatePercent}% every {rules.increaseEveryMonths} months
+            {overview.increasePolicy === 'one_off' && increase
+              ? `One-off +${rules.increaseRatePercent}% after ${rules.increaseAfterMonths} months`
+              : `Fixed at ${formatZar(overview.currentAmountCents / 100)}`}
           </p>
-          {increase && (
+          {overview.increasePolicy === 'grandfathered' ? (
+            <p className="mt-1 text-sm text-[#52697c]">No further increases — you keep the fee you are on.</p>
+          ) : increase ? (
             <p className="mt-1 text-sm text-[#52697c]">
               Next on {formatDate(dateAtNoon(increase.date))}: {formatZar(increase.currentAmountCents / 100)} →{' '}
-              <strong className="text-navy">{formatZar(increase.amountCents / 100)}</strong>
+              <strong className="text-navy">{formatZar(increase.amountCents / 100)}</strong>, then fixed.
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-[#52697c]">
+              The one-off {rules.increaseRatePercent}% increase is applied — your fee stays the same from here on.
             </p>
           )}
         </div>
@@ -198,7 +206,11 @@ export function RenewalPanel({
                   <span className="block font-medium text-navy">Month {item.periodIndex + 1}</span>
                   <span className="mt-0.5 block text-xs text-[#63798b]">
                     Due {formatDate(dateAtNoon(item.dueDate))}
-                    {item.escalationSteps > 0 ? ` · includes ${item.escalationSteps} × ${rules.increaseRatePercent}% increase` : ''}
+                    {item.escalationSteps > 0
+                      ? overview.increasePolicy === 'grandfathered'
+                        ? ` · includes ${item.escalationSteps} × ${rules.increaseRatePercent}% increase`
+                        : ` · includes the one-off ${rules.increaseRatePercent}% increase`
+                      : ''}
                   </span>
                 </span>
                 <span className="font-display font-semibold text-navy">{formatZar(item.amountCents / 100)}</span>
@@ -208,10 +220,10 @@ export function RenewalPanel({
           })}
         </ul>
         <p className="mt-3 text-xs leading-relaxed text-[#63798b]">
-          Your first {rules.increaseEveryMonths} months are charged at the base fee. On month {rules.increaseEveryMonths + 1}{' '}
-          — three months after your first programme payment — the fee rises by {rules.increaseRatePercent}%, and again
-          every {rules.increaseEveryMonths} months after that. New students follow the same schedule from their own first
-          payment, and the amount above is always what the server charges.
+          {overview.increasePolicy === 'grandfathered'
+            ? `You started before the new fee rule, so your monthly fee stays at ${formatZar(overview.currentAmountCents / 100)} with no further increases.`
+            : `Your first ${rules.increaseAfterMonths} months are charged at the base fee. On month ${rules.increaseAfterMonths + 1} — three months after your first programme payment — the fee rises by ${rules.increaseRatePercent}% once and then stays fixed. This one-off increase applies to students who start from ${formatDate(dateAtNoon(rules.increasePolicyStartsOn))}.`}{' '}
+          The amount above is always what the server charges.
         </p>
       </div>
     </section>

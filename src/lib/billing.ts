@@ -14,11 +14,14 @@ export type RenewalScheduleEntry = {
 export type EscalationTier = {
   steps: number
   monthsFrom: number
-  monthsTo: number
+  /** null for the final open-ended tier whose fee stays fixed. */
+  monthsTo: number | null
   amountCents: number
   startsOn: string
-  endsOn: string
+  endsOn: string | null
 }
+
+export type FeeIncreasePolicy = 'one_off' | 'grandfathered'
 
 export type RenewalPaymentState = 'paid' | 'pending' | 'overdue' | 'due_soon' | 'upcoming'
 
@@ -81,16 +84,38 @@ function roundToRandCents(cents: number): number {
   return Math.round(cents / 100) * 100
 }
 
-/** Each completed 3-month block adds a 15% increase, compounded on the rounded monthly fee. */
-export function escalationStepForPeriod(periodIndex: number): number {
-  if (periodIndex <= 0) return 0
-  return Math.floor(periodIndex / BILLING_RULES.increaseEveryMonths)
+/**
+ * Students who start on or after increasePolicyStartsOn get one 15% increase after their first
+ * 3 months and then a fixed fee. Students who started earlier are grandfathered: they keep the
+ * fee they were on when the policy started, with no further increases.
+ */
+export function feeIncreasePolicy(anchorDate: string): FeeIncreasePolicy {
+  return anchorDate >= BILLING_RULES.increasePolicyStartsOn ? 'one_off' : 'grandfathered'
 }
 
-export function monthlyAmountCents(baseAmountCents: number, periodIndex: number): number {
+/** Programme month (0-based) a grandfathered student was on when the one-off policy started. */
+export function grandfatherPeriodFor(anchorDate: string): number {
+  return monthsBetweenDates(anchorDate, BILLING_RULES.increasePolicyStartsOn)
+}
+
+/** How many 15% increases a period carried under the old recurring rule. */
+function legacyStepForPeriod(periodIndex: number): number {
+  if (periodIndex <= 0) return 0
+  return Math.floor(periodIndex / BILLING_RULES.increaseAfterMonths)
+}
+
+export function escalationStepForPeriod(anchorDate: string, periodIndex: number): number {
+  if (periodIndex <= 0) return 0
+  if (feeIncreasePolicy(anchorDate) === 'one_off') {
+    return periodIndex >= BILLING_RULES.increaseAfterMonths ? 1 : 0
+  }
+  return legacyStepForPeriod(Math.min(periodIndex, grandfatherPeriodFor(anchorDate)))
+}
+
+export function monthlyAmountCents(anchorDate: string, baseAmountCents: number, periodIndex: number): number {
   const increasePercent = Math.round(BILLING_RULES.increaseRate * 100)
   let amount = roundToRandCents(baseAmountCents)
-  const steps = escalationStepForPeriod(periodIndex)
+  const steps = escalationStepForPeriod(anchorDate, periodIndex)
   for (let step = 0; step < steps; step += 1) {
     // Integer percentage maths avoids float drift on exact half-rand results (e.g. 490 × 1.15 = 563.5).
     amount = roundToRandCents(Math.round((amount * (100 + increasePercent)) / 100))
@@ -109,8 +134,8 @@ export function renewalEntryForPeriod(anchorDate: string, baseAmountCents: numbe
     periodIndex,
     periodStart: dueDate,
     dueDate,
-    amountCents: monthlyAmountCents(baseAmountCents, periodIndex),
-    escalationSteps: escalationStepForPeriod(periodIndex),
+    amountCents: monthlyAmountCents(anchorDate, baseAmountCents, periodIndex),
+    escalationSteps: escalationStepForPeriod(anchorDate, periodIndex),
   }
 }
 
@@ -148,22 +173,37 @@ export function renewalPaymentState(input: {
   return 'upcoming'
 }
 
-/** The first tier starts on the programme start date; each later tier covers the next 3 months. */
-export function buildEscalationLadder(anchorDate: string, baseAmountCents: number, tiers = 4): EscalationTier[] {
-  return Array.from({ length: tiers }, (_, steps) => {
-    const monthsFrom = steps * BILLING_RULES.increaseEveryMonths + 1
-    const monthsTo = monthsFrom + BILLING_RULES.increaseEveryMonths - 1
-    const startsOn = addMonthsClamped(anchorDate, monthsFrom - 1)
-    const endsOn = addDaysToDate(addMonthsClamped(anchorDate, monthsTo), -1)
-    return {
+/**
+ * Fee ladder: a closed tier for each rate the student passes through, then one open-ended tier
+ * for the fee that stays fixed from there on.
+ */
+export function buildEscalationLadder(anchorDate: string, baseAmountCents: number): EscalationTier[] {
+  const finalSteps = feeIncreasePolicy(anchorDate) === 'one_off'
+    ? 1
+    : legacyStepForPeriod(grandfatherPeriodFor(anchorDate))
+  const tiers: EscalationTier[] = []
+  for (let steps = 0; steps < finalSteps; steps += 1) {
+    const monthsFrom = steps * BILLING_RULES.increaseAfterMonths + 1
+    const monthsTo = monthsFrom + BILLING_RULES.increaseAfterMonths - 1
+    tiers.push({
       steps,
       monthsFrom,
       monthsTo,
-      amountCents: monthlyAmountCents(baseAmountCents, monthsFrom - 1),
-      startsOn,
-      endsOn,
-    }
+      amountCents: monthlyAmountCents(anchorDate, baseAmountCents, monthsFrom - 1),
+      startsOn: addMonthsClamped(anchorDate, monthsFrom - 1),
+      endsOn: addDaysToDate(addMonthsClamped(anchorDate, monthsTo), -1),
+    })
+  }
+  const monthsFrom = finalSteps * BILLING_RULES.increaseAfterMonths + 1
+  tiers.push({
+    steps: finalSteps,
+    monthsFrom,
+    monthsTo: null,
+    amountCents: monthlyAmountCents(anchorDate, baseAmountCents, monthsFrom - 1),
+    startsOn: addMonthsClamped(anchorDate, monthsFrom - 1),
+    endsOn: null,
   })
+  return tiers
 }
 
 /**

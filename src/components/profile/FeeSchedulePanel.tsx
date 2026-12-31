@@ -11,8 +11,8 @@ function dateAtNoon(date: string): string {
 }
 
 /**
- * Profile fee schedule: monthly renewal date, the 15% increase that applies every 3 months, and
- * the email reminder sent 3 days before each payment. Figures come from the server schedule.
+ * Profile fee schedule: monthly renewal date, the one-off 15% increase new students get after
+ * 3 months, and the email reminder sent 3 days before each payment. Figures come from the server.
  */
 export function FeeSchedulePanel({ enabled }: { enabled: boolean }) {
   const fetchRenewal = useServerFn(getRenewalOverviewFn)
@@ -24,8 +24,9 @@ export function FeeSchedulePanel({ enabled }: { enabled: boolean }) {
   })
   const overview = result && result.ok ? result.data : null
   const reminderDays = overview?.rules.reminderDaysBefore ?? BILLING_RULES.reminderDaysBefore
-  const increaseEvery = overview?.rules.increaseEveryMonths ?? BILLING_RULES.increaseEveryMonths
+  const increaseAfter = overview?.rules.increaseAfterMonths ?? BILLING_RULES.increaseAfterMonths
   const increaseRate = overview?.rules.increaseRatePercent ?? Math.round(BILLING_RULES.increaseRate * 100)
+  const policyStartsOn = overview?.rules.increasePolicyStartsOn ?? BILLING_RULES.increasePolicyStartsOn
 
   if (!enabled) return null
 
@@ -43,8 +44,9 @@ export function FeeSchedulePanel({ enabled }: { enabled: boolean }) {
           <p className="eyebrow">Fees &amp; increases</p>
           <h2 id="profile-fees-heading" className="mt-1 text-xl font-semibold">Your monthly fee</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#4f6679]">
-            Your programme fee renews every month on your payment date. Every {increaseEvery} months, your monthly fee
-            increases by {increaseRate}%. We email you a reminder {reminderDays} days before every payment.
+            {overview?.increasePolicy === 'grandfathered'
+              ? `Your programme fee renews every month on your payment date and stays fixed — no further increases. We email you a reminder ${reminderDays} days before every payment.`
+              : `Your programme fee renews every month on your payment date. New students pay the starting fee for ${increaseAfter} months, then a one-off ${increaseRate}% increase that stays fixed. We email you a reminder ${reminderDays} days before every payment.`}
           </p>
         </div>
       </div>
@@ -83,12 +85,16 @@ export function FeeSchedulePanel({ enabled }: { enabled: boolean }) {
                 <>
                   <p className="mt-2 font-display text-2xl font-semibold text-navy">+{increaseRate}%</p>
                   <p className="mt-1 text-xs text-[#63798b]">
-                    On {formatDate(dateAtNoon(nextIncrease.date))}: {formatZar(nextIncrease.currentAmountCents / 100)} →{' '}
-                    <strong className="text-navy">{formatZar(nextIncrease.amountCents / 100)}</strong>
+                    Once on {formatDate(dateAtNoon(nextIncrease.date))}: {formatZar(nextIncrease.currentAmountCents / 100)} →{' '}
+                    <strong className="text-navy">{formatZar(nextIncrease.amountCents / 100)}</strong>, then fixed
                   </p>
                 </>
               ) : (
-                <p className="mt-2 text-sm text-[#63798b]">Calculated from your first payment.</p>
+                <p className="mt-2 text-sm text-[#63798b]">
+                  {overview.increasePolicy === 'grandfathered'
+                    ? `None — you keep the fee you are on (${formatZar(overview.currentAmountCents / 100)}).`
+                    : `None — the one-off increase is applied and your fee stays at ${formatZar(overview.currentAmountCents / 100)}.`}
+                </p>
               )}
             </div>
             <div className="bg-white p-5">
@@ -125,17 +131,21 @@ export function FeeSchedulePanel({ enabled }: { enabled: boolean }) {
                   {overview.ladder.map((tier) => (
                     <tr key={tier.steps}>
                       <td className="text-sm font-medium text-navy">
-                        Months {tier.monthsFrom}–{tier.monthsTo}
+                        {tier.monthsTo === null ? `Months ${tier.monthsFrom}+` : `Months ${tier.monthsFrom}–${tier.monthsTo}`}
                       </td>
                       <td className="text-sm">
-                        {formatDate(dateAtNoon(tier.startsOn))} – {formatDate(dateAtNoon(tier.endsOn))}
+                        {tier.endsOn === null
+                          ? `From ${formatDate(dateAtNoon(tier.startsOn))}`
+                          : `${formatDate(dateAtNoon(tier.startsOn))} – ${formatDate(dateAtNoon(tier.endsOn))}`}
                       </td>
                       <td className="whitespace-nowrap font-display text-sm font-semibold text-navy">
                         {formatZar(tier.amountCents / 100)}
                       </td>
                       <td>
                         <span className={tier.steps === 0 ? 'tag' : 'tag tag-gold'}>
-                          {tier.steps === 0 ? 'Starting fee' : `+${increaseRate}%`}
+                          {tier.steps === 0
+                            ? tier.monthsTo === null ? 'Fixed fee' : 'Starting fee'
+                            : tier.monthsTo === null ? `+${increaseRate}% then fixed` : `+${increaseRate}%`}
                         </span>
                       </td>
                     </tr>
@@ -145,8 +155,10 @@ export function FeeSchedulePanel({ enabled }: { enabled: boolean }) {
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-xl text-xs leading-relaxed text-[#63798b]">
-                Increases are applied on the server from your first programme payment and compound every {increaseEvery}{' '}
-                months. Reminder emails go out {reminderDays} days before each payment date.
+                {overview.increasePolicy === 'grandfathered'
+                  ? `You started before ${formatDate(dateAtNoon(policyStartsOn))}, so your monthly fee stays at ${formatZar(overview.currentAmountCents / 100)} with no further increases.`
+                  : `The ${increaseRate}% increase applies once, ${increaseAfter} months after your first programme payment, and your fee then stays fixed. Students who started before ${formatDate(dateAtNoon(policyStartsOn))} keep the fee they are on.`}{' '}
+                Reminder emails go out {reminderDays} days before each payment date.
               </p>
               <Link to="/account/payments" className="btn btn-secondary btn-sm">
                 <span>View payment schedule</span>

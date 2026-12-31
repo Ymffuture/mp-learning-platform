@@ -7,6 +7,8 @@ import {
   classifyLastMinuteHelp,
   daysBetweenDates,
   escalationStepForPeriod,
+  feeIncreasePolicy,
+  grandfatherPeriodFor,
   monthlyAmountCents,
   monthsBetweenDates,
   nextUnpaidPeriodIndex,
@@ -14,6 +16,7 @@ import {
   reminderIsDue,
   renewalPaymentState,
 } from '@/lib/billing'
+import { BILLING_RULES } from '@/lib/constants'
 
 const R = (rand: number) => rand * 100
 
@@ -42,46 +45,63 @@ describe('monthly renewal schedule', () => {
   })
 })
 
-describe('15% fee increase every 3 months', () => {
-  it('applies the first increase on month 4 (period index 3)', () => {
-    expect(escalationStepForPeriod(0)).toBe(0)
-    expect(escalationStepForPeriod(2)).toBe(0)
-    expect(escalationStepForPeriod(3)).toBe(1)
-    expect(escalationStepForPeriod(5)).toBe(1)
-    expect(escalationStepForPeriod(6)).toBe(2)
+describe('one-off 15% fee increase for new students', () => {
+  const POLICY_START = BILLING_RULES.increasePolicyStartsOn
+
+  it('applies the increase once on month 4 (period index 3)', () => {
+    expect(escalationStepForPeriod(POLICY_START, 0)).toBe(0)
+    expect(escalationStepForPeriod(POLICY_START, 2)).toBe(0)
+    expect(escalationStepForPeriod(POLICY_START, 3)).toBe(1)
+    expect(escalationStepForPeriod(POLICY_START, 5)).toBe(1)
+    expect(escalationStepForPeriod(POLICY_START, 6)).toBe(1)
+    expect(escalationStepForPeriod(POLICY_START, 24)).toBe(1)
   })
 
-  it('compounds 15% increases on the rounded monthly fee', () => {
-    expect(monthlyAmountCents(R(370), 0)).toBe(R(370))
-    expect(monthlyAmountCents(R(370), 1)).toBe(R(370))
-    expect(monthlyAmountCents(R(370), 2)).toBe(R(370))
-    expect(monthlyAmountCents(R(370), 3)).toBe(R(426))
-    expect(monthlyAmountCents(R(370), 6)).toBe(R(490))
-    expect(monthlyAmountCents(R(370), 9)).toBe(R(564))
+  it('adds 15% once and keeps the fee fixed after that', () => {
+    expect(monthlyAmountCents(POLICY_START, R(370), 0)).toBe(R(370))
+    expect(monthlyAmountCents(POLICY_START, R(370), 1)).toBe(R(370))
+    expect(monthlyAmountCents(POLICY_START, R(370), 2)).toBe(R(370))
+    expect(monthlyAmountCents(POLICY_START, R(370), 3)).toBe(R(426))
+    expect(monthlyAmountCents(POLICY_START, R(370), 6)).toBe(R(426))
+    expect(monthlyAmountCents(POLICY_START, R(370), 9)).toBe(R(426))
   })
 
-  it('builds escalation tiers with start and end dates', () => {
-    const ladder = buildEscalationLadder('2026-01-15', R(370), 3)
+  it('builds a ladder with a final fixed tier', () => {
+    const ladder = buildEscalationLadder('2027-01-15', R(370))
     expect(ladder).toEqual([
-      { steps: 0, monthsFrom: 1, monthsTo: 3, amountCents: R(370), startsOn: '2026-01-15', endsOn: '2026-04-14' },
-      { steps: 1, monthsFrom: 4, monthsTo: 6, amountCents: R(426), startsOn: '2026-04-15', endsOn: '2026-07-14' },
-      { steps: 2, monthsFrom: 7, monthsTo: 9, amountCents: R(490), startsOn: '2026-07-15', endsOn: '2026-10-14' },
+      { steps: 0, monthsFrom: 1, monthsTo: 3, amountCents: R(370), startsOn: '2027-01-15', endsOn: '2027-04-14' },
+      { steps: 1, monthsFrom: 4, monthsTo: null, amountCents: R(426), startsOn: '2027-04-15', endsOn: null },
     ])
   })
 
   it('applies to new students three months after their own first programme payment', () => {
-    const start = '2026-12-30'
-    const ladder = buildEscalationLadder(start, R(370), 2)
-    expect(ladder).toEqual([
-      { steps: 0, monthsFrom: 1, monthsTo: 3, amountCents: R(370), startsOn: '2026-12-30', endsOn: '2027-03-29' },
-      { steps: 1, monthsFrom: 4, monthsTo: 6, amountCents: R(426), startsOn: '2027-03-30', endsOn: '2027-06-29' },
+    const start = '2027-01-31'
+    // Renewals cover months 2-6: months 2 and 3 stay at base, the month 4 renewal is +15% and stays there.
+    expect(buildRenewalSchedule(start, R(370), 1, 5).map((entry) => entry.amountCents)).toEqual([
+      R(370),
+      R(370),
+      R(426),
+      R(426),
+      R(426),
     ])
-    // Renewals for a learner who joins today: months 1-3 stay at base, the month 4 renewal is +15%.
-    expect(buildRenewalSchedule(start, R(370), 1, 4).map((entry) => entry.amountCents)).toEqual([
-      R(370),
-      R(370),
-      R(426),
-      R(426),
+  })
+
+  it('grandfathers students who started before the policy date', () => {
+    expect(feeIncreasePolicy('2026-12-30')).toBe('grandfathered')
+    expect(feeIncreasePolicy('2026-12-31')).toBe('one_off')
+    // Started 2026-06-15: at the cutover they were in month 7, paying R490 (two 15% increases).
+    expect(grandfatherPeriodFor('2026-06-15')).toBe(6)
+    expect(monthlyAmountCents('2026-06-15', R(370), 3)).toBe(R(426))
+    expect(monthlyAmountCents('2026-06-15', R(370), 6)).toBe(R(490))
+    expect(monthlyAmountCents('2026-06-15', R(370), 9)).toBe(R(490))
+    expect(monthlyAmountCents('2026-06-15', R(370), 24)).toBe(R(490))
+    expect(escalationStepForPeriod('2026-06-15', 30)).toBe(2)
+    // Joined 2026-11-15 and never had an increase: the fee stays at base with no increase.
+    expect(monthlyAmountCents('2026-11-15', R(370), 12)).toBe(R(370))
+    expect(buildEscalationLadder('2026-06-15', R(370))).toEqual([
+      { steps: 0, monthsFrom: 1, monthsTo: 3, amountCents: R(370), startsOn: '2026-06-15', endsOn: '2026-09-14' },
+      { steps: 1, monthsFrom: 4, monthsTo: 6, amountCents: R(426), startsOn: '2026-09-15', endsOn: '2026-12-14' },
+      { steps: 2, monthsFrom: 7, monthsTo: null, amountCents: R(490), startsOn: '2026-12-15', endsOn: null },
     ])
   })
 

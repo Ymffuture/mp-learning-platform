@@ -140,8 +140,11 @@ export const ASSIGNMENT_RULES = {
 export const BILLING_RULES = {
   renewalEveryMonths: 1,
   reminderDaysBefore: 3,
-  increaseEveryMonths: 3,
+  increaseAfterMonths: 3,
   increaseRate: 0.15,
+  /** Students whose first programme payment is on/after this date get one 15% increase
+   * after their first 3 months; students who started earlier keep the fee they are on. */
+  increasePolicyStartsOn: '2026-12-31',
   lastMinuteWindowHours: 24,
   lastMinuteHelpFeeZar: 23,
 } as const

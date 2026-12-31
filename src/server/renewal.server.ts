@@ -12,6 +12,8 @@ import {
   buildEscalationLadder,
   dateOnlyInSouthAfrica,
   daysBetweenDates,
+  escalationStepForPeriod,
+  feeIncreasePolicy,
   monthlyAmountCents,
   monthsBetweenDates,
   nextUnpaidPeriodIndex,
@@ -20,6 +22,7 @@ import {
   renewalEntryForPeriod,
   renewalPaymentState,
   type EscalationTier,
+  type FeeIncreasePolicy,
   type RenewalPaymentState,
 } from '@/lib/billing'
 import { AppError } from '@/lib/errors'
@@ -79,11 +82,13 @@ export type RenewalOverview = {
   schedule: RenewalPeriodView[]
   ladder: EscalationTier[]
   nextIncrease: { date: string; amountCents: number; currentAmountCents: number } | null
+  increasePolicy: FeeIncreasePolicy | null
   reminders: RenewalReminderLog[]
   rules: {
     reminderDaysBefore: number
-    increaseEveryMonths: number
+    increaseAfterMonths: number
     increaseRatePercent: number
+    increasePolicyStartsOn: string
     lastMinuteFeeCents: number
     lastMinuteWindowHours: number
   }
@@ -110,8 +115,9 @@ function escapeHtml(value: string): string {
 function renewalRules() {
   return {
     reminderDaysBefore: BILLING_RULES.reminderDaysBefore,
-    increaseEveryMonths: BILLING_RULES.increaseEveryMonths,
+    increaseAfterMonths: BILLING_RULES.increaseAfterMonths,
     increaseRatePercent: Math.round(BILLING_RULES.increaseRate * 100),
+    increasePolicyStartsOn: BILLING_RULES.increasePolicyStartsOn,
     lastMinuteFeeCents: BILLING_RULES.lastMinuteHelpFeeZar * 100,
     lastMinuteWindowHours: BILLING_RULES.lastMinuteWindowHours,
   }
@@ -179,8 +185,9 @@ async function sendRemindersForLearners(
       : daysUntilDue === 0
         ? `due today, ${dueLabel}`
         : `overdue since ${dueLabel}`
-    const increaseLine = entry.escalationSteps > 0
-      ? ` Your monthly fee increased by ${renewalRules().increaseRatePercent}% for this three-month block.`
+    const stepsBefore = escalationStepForPeriod(learner.anchor.anchorDate, periodIndex - 1)
+    const increaseLine = entry.escalationSteps > stepsBefore
+      ? ` Your monthly fee has increased by ${renewalRules().increaseRatePercent}% from this payment and stays fixed at ${amountLabel} from here on.`
       : ''
     const subject = `Payment reminder: ${amountLabel} monthly renewal ${dueLine}`
     const text = [
@@ -273,6 +280,7 @@ export async function getRenewalOverview(options?: { now?: Date }): Promise<Rene
       schedule: [],
       ladder: [],
       nextIncrease: null,
+      increasePolicy: null,
       reminders: [],
       rules,
     }
@@ -283,7 +291,7 @@ export async function getRenewalOverview(options?: { now?: Date }): Promise<Rene
 
   const today = dateOnlyInSouthAfrica(now)
   const currentPeriodIndex = monthsBetweenDates(anchor.anchorDate, today)
-  const currentAmountCents = monthlyAmountCents(anchor.baseAmountCents, currentPeriodIndex)
+  const currentAmountCents = monthlyAmountCents(anchor.anchorDate, anchor.baseAmountCents, currentPeriodIndex)
   const renewals = await db.query<PaymentRow>(
     `SELECT * FROM payments WHERE user_id = $1 AND kind = 'renewal' ORDER BY created_at DESC`,
     [user.id],
@@ -330,12 +338,15 @@ export async function getRenewalOverview(options?: { now?: Date }): Promise<Rene
     }
   })
 
-  const nextTierStartPeriod = (Math.floor(currentPeriodIndex / BILLING_RULES.increaseEveryMonths) + 1) * BILLING_RULES.increaseEveryMonths
-  const nextIncrease = {
-    date: addMonthsClamped(anchor.anchorDate, nextTierStartPeriod),
-    amountCents: monthlyAmountCents(anchor.baseAmountCents, nextTierStartPeriod),
-    currentAmountCents: monthlyAmountCents(anchor.baseAmountCents, nextTierStartPeriod - 1),
-  }
+  const increasePolicy = feeIncreasePolicy(anchor.anchorDate)
+  const increaseStartsAtPeriod = BILLING_RULES.increaseAfterMonths
+  const nextIncrease = increasePolicy === 'one_off' && currentPeriodIndex < increaseStartsAtPeriod
+    ? {
+        date: addMonthsClamped(anchor.anchorDate, increaseStartsAtPeriod),
+        amountCents: monthlyAmountCents(anchor.anchorDate, anchor.baseAmountCents, increaseStartsAtPeriod),
+        currentAmountCents: monthlyAmountCents(anchor.anchorDate, anchor.baseAmountCents, increaseStartsAtPeriod - 1),
+      }
+    : null
 
   const recentReminders = await db.query<ReminderRow>(
     `SELECT * FROM renewal_reminders WHERE user_id = $1 ORDER BY sent_at DESC LIMIT 6`,
@@ -350,8 +361,9 @@ export async function getRenewalOverview(options?: { now?: Date }): Promise<Rene
     currentPeriodIndex,
     nextDue: schedule[0] ?? null,
     schedule,
-    ladder: buildEscalationLadder(anchor.anchorDate, anchor.baseAmountCents, 4),
+    ladder: buildEscalationLadder(anchor.anchorDate, anchor.baseAmountCents),
     nextIncrease,
+    increasePolicy,
     reminders: recentReminders.map((row) => ({
       periodIndex: Number(row.period_index),
       dueDate: typeof row.due_date === 'string' ? row.due_date.slice(0, 10) : new Date(row.due_date).toISOString().slice(0, 10),
@@ -399,7 +411,7 @@ export async function insertPendingCharge(
 
 /**
  * Creates (or reuses) the pending payment for the next unpaid renewal month. The amount is
- * always recalculated on the server from the first programme payment and the 15% / 3-month rule.
+ * always recalculated on the server from the first programme payment and the fee increase policy.
  */
 export async function createRenewalCharge(input: { periodIndex: number }): Promise<PaymentSummary> {
   const user = await requireStudent()
