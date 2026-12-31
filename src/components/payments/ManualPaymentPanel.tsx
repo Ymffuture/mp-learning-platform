@@ -1,3 +1,4 @@
+import { CopyReference } from '@/components/ui/CopyReference'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useServerFn } from '@tanstack/react-start'
 import { CheckCircle2, Landmark } from 'lucide-react'
@@ -114,8 +115,8 @@ export function ManualPaymentPanel({ applicationId, studentReference, amountDueC
 
       <div className="mt-4 border border-gold/60 bg-[#fdf5e4] p-4">
         <p className="text-sm leading-relaxed text-[#5d4415]">
-          <strong className="font-display font-semibold">Use a reference we can match.</strong> Put your student ID{' '}
-          <span className="font-mono font-semibold text-navy">{studentReference}</span> or your referral code in the payment
+          <strong className="font-display font-semibold">Use a reference we can match.</strong> Put your reference number{' '}
+          <CopyReference value={studentReference} className="text-navy" /> or your referral code in the payment
           reference field of your banking app, and enter that same reference below.
         </p>
       </div>
