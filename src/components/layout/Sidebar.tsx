@@ -274,6 +274,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             onNavigate={onNavigate}
           />
 
+          <NavRow to="/exam-prep" label="Exam prep" icon={<FileCheck2 className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/exam-prep')} onNavigate={onNavigate} />
           <NavRow to="/lessons" label="Lessons" icon={<BookOpen className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/lessons')} onNavigate={onNavigate} />
           <NavRow to="/assignments" label="Assignments" icon={<NotebookPen className={iconClass} aria-hidden="true" />} active={isActive(pathname, '/assignments')} onNavigate={onNavigate} />
           {isStudent && (
@@ -308,6 +309,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 badge: awaitingReply,
                 icon: <ShieldCheck className={iconClass} aria-hidden="true" />,
                 children: [
+                  { label: 'Exam prep', to: '/exam-prep', icon: <FileCheck2 className={iconClass} aria-hidden="true" /> },
                   { label: 'Lessons', to: '/admin/lessons', icon: <BookOpen className={iconClass} aria-hidden="true" /> },
                   { label: 'Questions', to: '/admin/questions', icon: <ClipboardList className={iconClass} aria-hidden="true" /> },
                   { label: 'Applications', to: '/admin/applications', icon: <FileCheck2 className={iconClass} aria-hidden="true" /> },
