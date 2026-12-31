@@ -251,7 +251,7 @@ function ManualReviewCard({ payment }: { payment: AdminPayment }) {
     onError: () => setError('Could not review this payment. Check your connection and try again.'),
   })
 
-  const appReference = `MPA-${payment.applicationId.slice(0, 8).toUpperCase()}`
+  const appReference = payment.appReference
   const noteId = `manual-review-note-${payment.id}`
 
   return (

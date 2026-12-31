@@ -1,3 +1,4 @@
+import { CopyReference } from '@/components/ui/CopyReference'
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useServerFn } from '@tanstack/react-start'
@@ -227,7 +228,7 @@ function PaymentsPage() {
               <span>Track application</span>
               <span className="btn-chevron" aria-hidden="true">→</span>
             </Link>
-            {app?.reference && <span className="inline-flex items-center border border-white/20 px-4 py-2 font-display text-sm font-medium text-white/70">Reference {app.reference}</span>}
+            {app?.reference && <span className="inline-flex items-center border border-white/20 px-4 py-2 font-display text-sm font-medium text-white/70">Reference&nbsp;<CopyReference value={app.reference} /></span>}
           </div>
         </section>
       ) : (
@@ -299,7 +300,7 @@ function PaymentsPage() {
               <ManualPaymentPanel
                 key={pendingManualPayment?.id ?? 'new-manual-payment'}
                 applicationId={app.applicationId}
-                studentReference={app.reference ?? `MPA-${app.applicationId.slice(0, 8).toUpperCase()}`}
+                studentReference={app.reference ?? ''}
                 amountDueCents={amountDueCents}
                 pendingManual={pendingManualPayment}
               />

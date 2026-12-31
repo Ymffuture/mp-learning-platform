@@ -24,6 +24,9 @@ export const Route = createFileRoute('/api/notes/$slug')({
           if (code === 'UNAUTHENTICATED') {
             return Response.json({ error: 'Sign in to download notes.' }, { status: 401 })
           }
+          if (code === 'PAYMENT_REQUIRED') {
+            return Response.json({ error: 'Notes unlock after payment.' }, { status: 402 })
+          }
           if (code === 'STUDENT_ONLY' || code === 'FORBIDDEN') {
             return Response.json({ error: 'Student access required.' }, { status: 403 })
           }
