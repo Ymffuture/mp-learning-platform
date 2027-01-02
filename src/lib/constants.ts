@@ -3,19 +3,19 @@ export const BRAND = {
   tagline: 'Mathematics · Physics · Life Sciences',
   phone: '074 400 4582',
   phoneHref: 'tel:+27744004582',
-  whatsapp: 'https://wa.me/27744004582',
+  whatsapp: 'https://wa.me/27676318051',
   email: 'meritpathacademy@gmail.com',
   address: 'Johannesburg, South Africa',
   socials: {
     tiktok: 'https://www.tiktok.com/@meritpathacademy',
-    whatsapp: 'https://wa.me/27744004582',
+    whatsapp: 'https://wa.me/27676318051',
     discord: 'https://discord.gg/meritpathacademy',
   },
 } as const
 
 export const SOCIAL_LINKS = [
   { key: 'tiktok', label: 'TikTok', handle: '@meritpathacademy', href: BRAND.socials.tiktok },
-  { key: 'whatsapp', label: 'WhatsApp', handle: '074 400 4582', href: BRAND.socials.whatsapp },
+  { key: 'whatsapp', label: 'WhatsApp', handle: '076 31 8051', href: BRAND.socials.whatsapp },
   { key: 'discord', label: 'Discord', handle: 'Merit Path Academy community', href: BRAND.socials.discord },
 ] as const
 
@@ -43,7 +43,7 @@ export const SUBJECTS: readonly Subject[] = [
     name: 'Mathematics',
     shortName: 'Maths',
     code: 'MAT',
-    priceZar: 370,
+    priceZar: 410,
     blurb: 'Algebra, functions, trigonometry, finance and data — built for Paper 1 and Paper 2 confidence.',
     description:
       'A grade-specific CAPS pathway that turns procedures into understanding. Every quiz gives worked feedback, and every lesson ends with a downloadable summary you can use offline.',
@@ -55,7 +55,7 @@ export const SUBJECTS: readonly Subject[] = [
     name: 'Physics',
     shortName: 'Physics',
     code: 'PHY',
-    priceZar: 360,
+    priceZar: 380,
     blurb: 'Mechanics, waves, electricity and energy — learn to read the physical world before you calculate.',
     description:
       'Physics at MP Academy starts with the mental model, then the formula, then the calculation. Grade-banded questions help you practise the exact skills your CAPS year demands.',
@@ -67,7 +67,7 @@ export const SUBJECTS: readonly Subject[] = [
     name: 'Life Sciences',
     shortName: 'Life Sciences',
     code: 'LFS',
-    priceZar: 340,
+    priceZar: 360,
     blurb: 'Cells, systems, genetics and ecology — connect the concepts and speak the language of marks.',
     description:
       'Life Sciences rewards precise terminology and linked ideas. Our pathway drills definitions, processes and application so you can move from “I know it” to “I can show it”.',
@@ -129,7 +129,7 @@ export const ASSESSMENT_RULES = {
   rewrite24hMinScore: 10,
   rewrite24hDelayMs: 24 * 60 * 60 * 1000,
   rewrite31dDelayMs: 31 * 24 * 60 * 60 * 1000,
-  maxAttempts: 3,
+  maxAttempts: 2,
 } as const
 
 export const ASSIGNMENT_RULES = {
