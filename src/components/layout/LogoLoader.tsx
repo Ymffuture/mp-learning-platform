@@ -39,7 +39,7 @@ export function LogoLoader() {
       <div className="flex items-center gap-4">
         <MpMark height={58} onDark />
         <div>
-          <p className="font-display text-xl font-semibold uppercase tracking-[0.14em] text-white">MP Academy</p>
+          <p className="font-display text-xl font-semibold uppercase tracking-[0.14em] text-white">Meritpath Academy</p>
           <p className="mt-1 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-white/50">Find your route</p>
         </div>
       </div>
@@ -57,7 +57,7 @@ export function LogoLoader() {
         <rect x="129" y="22" width="7" height="7" fill="#e0b04f" />
         <rect x="212" y="8" width="7" height="7" fill="#f3f6f8" />
       </svg>
-      <span className="sr-only">Loading your learning path…</span>
+      <span className="sr-only animate-pulse">Loading your learning path…</span>
     </div>
   )
 }
