@@ -1,11 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { safeRedirectTarget } from '@/lib/guards'
-import { startGoogleAuth } from '@/server/google.server'
+import { canonicalStartUrl, startGoogleAuth } from '@/server/google.server'
 
 export const Route = createFileRoute('/api/auth/google')({
   server: {
     handlers: {
       GET: ({ request }) => {
+        const canonical = canonicalStartUrl(request)
+        if (canonical) {
+          return new Response(null, { status: 302, headers: { Location: canonical, 'Cache-Control': 'no-store' } })
+        }
+
         const url = new URL(request.url)
         const redirectTarget = safeRedirectTarget(url.searchParams.get('redirect'))
         const result = startGoogleAuth(redirectTarget)
