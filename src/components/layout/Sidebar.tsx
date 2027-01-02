@@ -374,7 +374,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         )}
         <p className="mt-4 text-[0.68rem] leading-relaxed text-white/38">
-          MP Academy · Grades 10–12 · South Africa
+          Meritpath Academy · Grades 10–12 · South Africa
         </p>
       </div>
     </div>
