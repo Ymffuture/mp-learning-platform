@@ -41,8 +41,28 @@ function googleConfig(): GoogleConfig | null {
   return { clientId, clientSecret, signingSecret: process.env.OAUTH_STATE_SECRET?.trim() || clientSecret }
 }
 
+// The one public address registered in Google Cloud Console.
+const PRODUCTION_URL = 'https://meritpathacademy.vercel.app'
+
+function googleBaseUrl(): string {
+  // Vercel sets VERCEL=1. Local development keeps using APP_URL or localhost.
+  return process.env.VERCEL ? PRODUCTION_URL : getBaseUrl()
+}
+
 export function callbackUrl(): string {
-  return `${getBaseUrl()}/api/auth/google/callback`
+  return `${googleBaseUrl()}/api/auth/google/callback`
+}
+
+/**
+ * The state cookie only exists on the host that set it, so sign-in must start
+ * on the same host Google returns to. Returns where to send the visitor, or null.
+ */
+export function canonicalStartUrl(request: Request): string | null {
+  if (!process.env.VERCEL) return null
+  const url = new URL(request.url)
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host') ?? url.host
+  if (host === new URL(PRODUCTION_URL).host) return null
+  return `${PRODUCTION_URL}${url.pathname}${url.search}`
 }
 
 export function buildCookie(name: string, value: string, maxAgeMs: number): string {
